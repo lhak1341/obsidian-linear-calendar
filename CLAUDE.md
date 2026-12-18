@@ -20,7 +20,7 @@ verified manually in `test-vault/`. `obsidian eval` itself needs `vault=lhakZett
 
 The look comes from `@lhak/style`, vendored at `vendor/lhak-style/` (committed, so a clone and the
 release workflow build with no token). To update it, run `node scripts/vendor.mjs <this repo>` from
-lhak-style-guide, then `bun install` here. `styles.css` is generated from `styles.src.css` by the
+lhak-style-guide, then `bun install` here. Check the old `version` in `vendor/lhak-style/package.json` first: a re-vendor brings in every release since (1.1.0 → 1.3.0 also took 1.1.1–1.2.1's CSS fixes), so read those `CHANGELOG.md` entries. `styles.css` is generated from `styles.src.css` by the
 build (second esbuild entry, `scripts/styles.mjs`) and gitignored; edit the source. `lint` runs
 stylelint on it (the package's adoption check), and `src/styles.test.ts` pins the built sheet.
 The full view's `contentEl` carries `lk-root`; a rolling strip reads its host's root and gets

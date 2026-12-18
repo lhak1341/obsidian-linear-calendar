@@ -2,7 +2,7 @@
 	"id": "lhak-linear-calendar",
 	"name": "Linear Calendar",
 	"version": "0.3.0",
-	"minAppVersion": "1.8.0",
+	"minAppVersion": "1.13.0",
 	"description": "A horizontal year-at-a-glance timeline view for your notes.",
 	"author": "lhak1341",
 	"isDesktopOnly": true

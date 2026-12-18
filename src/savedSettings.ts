@@ -10,10 +10,13 @@ import { tagHueFromSaved } from "./utils/colorUtils";
  * Tag colours are hue names or grey: a saved hex colour (the old Google palette or the free
  * colour picker) reads as grey when near-neutral, else as its `nearestHue`, and one no hue can
  * stand for is dropped, so the tag takes an automatic hue. Nested maps are fresh copies, so
- * editing them never reaches `DEFAULT_SETTINGS`.
+ * editing them never reaches `DEFAULT_SETTINGS`. Only keys `DEFAULT_SETTINGS` has are kept:
+ * an old version's leftovers (`viewConfigs`, the single `font`/`fontCustom`) leave
+ * `data.json` at the next save.
  */
 export function settingsFromSaved(saved: unknown): PluginSettings {
-	const data = (typeof saved === "object" && saved !== null ? saved : {}) as Partial<PluginSettings>;
+	const all = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
+	const data = Object.fromEntries(Object.keys(DEFAULT_SETTINGS).filter((k) => k in all).map((k) => [k, all[k]])) as Partial<PluginSettings>;
 	return {
 		...DEFAULT_SETTINGS,
 		...data,

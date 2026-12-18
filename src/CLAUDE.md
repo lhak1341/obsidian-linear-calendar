@@ -47,14 +47,8 @@
 
 ## Settings modal
 
-- Section order is by use: Tag hues, Appearance, Daily notes, New event, Frontmatter
-  properties. Tag hues is a chip per tag (`utils/tagChips.ts`, tested: this year's categories,
-  then tags with only settings). A chip opens a `TagPopover` (body-mounted, `lk-root`, closes on
-  Escape or an outside press except inside a `.suggestion-container`, and blurs its focused field
-  first so the icon field's `change` commit still fires). Auto deletes the `colorMap` entry and
-  keeps the icon; Remove (both maps) shows only for a tag no note uses (`readVaultNames`, one
-  metadata-cache pass per render, which also feeds the folder/file/property `ListSuggest`s and
-  their "no note has…" warnings). Not unit-tested beyond `tagChips`; verify live.
+- The tab is declared, not drawn: `getSettingDefinitions()` returns five groups (Tag hues, Appearance, Daily notes, New event, Frontmatter properties, ordered by use), so Obsidian renders the rows and its settings search finds them; `display()` is never called (hence the manifest's minimum app version, 1.13.0). `control` rows read and write through `settingControls.ts` (tested): `readControl`/`writeControl` route each key, throw on an unknown one, and turn `barLabel` into `defaultMapping.titleProp`; `setControlValue` saves through `saveSettings`. A row with live feedback or its own widgets is a `render` row that saves itself: the tag chips, the highlight colour (`null` follows the accent, which a colour control cannot hold), the date format (its preview updates in place; never `update()` from a keystroke, the rebuilt input comes back empty) and the property fields (a `text` control takes no suggester, so each is `addText` + `ListSuggest`; `writeProperty` stores the row's fallback when emptied). Rebuilds go through `rebuild()`, which keeps the scroll position.
+- Tag hues is a chip per tag (`utils/tagChips.ts`, tested: this year's categories, then tags with only settings), drawn inside one `render` row whose aliases list the configured tags, so search finds the row by a tag name. A chip opens a `TagPopover` (body-mounted, `lk-root`, closes on Escape, an outside press except inside a `.suggestion-container`, or the row's cleanup on rebuild, and blurs its focused field first so the icon field's `change` commit still fires). Auto deletes the `colorMap` entry and keeps the icon; Remove (both maps) shows only for a tag no note uses (`readVaultNames`, one metadata-cache pass, run lazily by the first row that needs it so the search indexing at load never scans; it also feeds the property suggester). Not unit-tested beyond `tagChips` and `settingControls`; verify live.
 
 - Chaining multiple controls onto one `Setting` (e.g. a mode dropdown + number + unit on
   one row) needs a scoped `.setting-item-control > * { width: auto !important }`
@@ -62,9 +56,9 @@
   same full-row width otherwise. See `.lc-remind-setting` in `styles.src.css`.
 
 - Saved data loads through `loadSettingsFrom(plugin)` → `settingsFromSaved` (`savedSettings.ts`,
-  tested): defaults filled, nested maps copied, font keys read by `@lhak/style`'s
+  tested): defaults filled, keys that are not settings dropped, nested maps copied, font keys read by `@lhak/style`'s
   `parseFontRoleSettings` (the old `"plugin"` font choice reads as `"default"`). The font rows
-  are the shared `addFontRoleSetting`.
+  are the shared `fontRoleDefinitions`.
 - `colorMap` stores `TagHue`s: the 8 contract hue names or `"grey"`. A saved hex value reads
   through `tagHueFromSaved` (`utils/colorUtils.ts`): grey below OKLab chroma 0.03, else
   `nearestHue` (from `@lhak/style`, which knows no grey). An unmappable value is dropped, and

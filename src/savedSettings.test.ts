@@ -46,6 +46,12 @@ describe("settingsFromSaved", () => {
 		expect(settings.defaultMapping).toEqual({ ...DEFAULT_SETTINGS.defaultMapping, startDateProp: "start" });
 	});
 
+	it("drops saved keys that are not settings, such as an old version's leftovers", () => {
+		const settings = settingsFromSaved({ viewConfigs: { 2026: {} }, font: "plugin", fontCustom: "Inter", alignMode: "weekday" });
+		expect(settings.alignMode).toBe("weekday");
+		expect(Object.keys(settings).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+	});
+
 	it("never shares a nested map with the defaults", () => {
 		const settings = settingsFromSaved({});
 		settings.iconMap.travel = "plane";

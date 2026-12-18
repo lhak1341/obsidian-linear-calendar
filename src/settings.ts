@@ -1,32 +1,30 @@
-import { App, PluginSettingTab, Setting, setIcon, setTooltip } from "obsidian";
+import { App, PluginSettingTab, setIcon, setTooltip, type SettingDefinitionItem, type SettingDefinitionRender } from "obsidian";
+import { fontRoleDefinitions } from "@lhak/style/obsidian-helpers";
 import type LinearCalendarPlugin from "./main";
 import { HUE_ORDER, TAG_HUES, hueColour } from "./constants";
 import { buildTagColorMap, rgbToHex } from "./utils/colorUtils";
 import { categoryLabel } from "./utils/category";
 import { subtagFromInput, tagChips, type TagChip } from "./utils/tagChips";
-import type { AlignMode, ColumnMapping, DailyNoteStyle, TagHue } from "./types";
-import { addFontRoleSetting, type FontRole } from "@lhak/style/obsidian-helpers";
+import type { TagHue } from "./types";
 import { IconField } from "./IconField";
 import { ListSuggest } from "./ListSuggest";
 import { TagPopover } from "./TagPopover";
 import { readVaultNames, type VaultNames } from "./vaultNames";
 import { resolveLucideIconId } from "./lucide-icons";
 import { datePrefix } from "./utils/eventNotePath";
+import { FILENAME_TITLE, FONT_SOURCE_KEYS, PROPERTY_ROWS, readControl, readProperty, writeControl, writeProperty } from "./settingControls";
 
 type AppWithPlugins = App & { plugins?: { enabledPlugins?: Set<string> } };
 
-/** The frontmatter keys the calendar reads, with the default each falls back to when empty. */
-const PROPERTY_FIELDS: { key: Exclude<keyof ColumnMapping, "titleProp" | "descriptionProp">; name: string; desc: string; fallback: string }[] = [
-	{ key: "startDateProp", name: "Start date", desc: "The day an event starts.", fallback: "datestart" },
-	{ key: "endDateProp", name: "End date", desc: "The day it ends. Events without one last a single day.", fallback: "dateend" },
-	{ key: "iconProp", name: "Icon", desc: "A Lucide icon name, drawn on the bar.", fallback: "icon" },
-	{ key: "anniversaryProp", name: "Anniversary", desc: "When true, the event repeats on its date every year, drawn with a dashed border.", fallback: "anniversary" },
-	{ key: "remindProp", name: "Reminder", desc: "A later date. The note shows a ghost bar there; click it to start a new note on that day.", fallback: "remindon" },
-];
-
+/**
+ * The settings tab, declared as definitions (Obsidian 1.13), so Obsidian renders the rows and
+ * finds them in its settings search. `control` rows read and write through `settingControls.ts`;
+ * a row with live feedback or its own widgets (tag chips, highlight colour, date format,
+ * property fields with a suggester) is a `render` row that saves itself.
+ */
 export class LinearCalendarSettingTab extends PluginSettingTab {
 	plugin: LinearCalendarPlugin;
-	/** The open tag editor, closed on every re-render and when the tab hides. */
+	/** The open tag editor, closed when the rows rebuild and when the tab hides. */
 	private popover: TagPopover | null = null;
 
 	constructor(app: App, plugin: LinearCalendarPlugin) {
@@ -34,24 +32,33 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
-	/**
-	 * Re-renders the settings tab where the user is. `renderAll` empties the tab first, which
-	 * collapses its scroll container and clamps its scroll to the top, so the scroll position
-	 * is read before and restored after.
-	 */
-	private refresh(): void {
-		const scroller = scrollingAncestor(this.containerEl);
-		const top = scroller?.scrollTop ?? 0;
-		this.renderAll();
-		if (scroller) scroller.scrollTop = top;
+	override getControlValue(key: string): unknown {
+		return readControl(this.plugin.settings, key);
 	}
 
-	display(): void {
-		this.renderAll();
+	/** Saves through `saveSettings`, which repaints open calendars; the default write would not. */
+	override async setControlValue(key: string, value: unknown): Promise<void> {
+		writeControl(this.plugin.settings, key, value);
+		await this.plugin.saveSettings();
+		// The label property field shows the reset value, so it is rebuilt, not just shown.
+		if (key === "barLabel") this.rebuild();
+		else if (FONT_SOURCE_KEYS.includes(key)) this.refreshDomState();
 	}
 
 	hide(): void {
 		this.popover?.close();
+	}
+
+	/**
+	 * Rebuilds the rows where the user is. Rebuilding empties the tab first, which collapses its
+	 * scroll container and clamps its scroll to the top, so the position is read before and
+	 * restored after. Never from a text field's keystroke: the rebuilt field comes back empty.
+	 */
+	private rebuild(): void {
+		const scroller = scrollingAncestor(this.containerEl);
+		const top = scroller?.scrollTop ?? 0;
+		this.update();
+		if (scroller) scroller.scrollTop = top;
 	}
 
 	private async save(): Promise<void> {
@@ -59,32 +66,105 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 	}
 
 	/** Sections in the order they are used: tags most, then looks, then once-set options. */
-	private renderAll(): void {
-		this.popover?.close();
-		const { containerEl } = this;
-		containerEl.empty();
-		const names = readVaultNames(this.app);
-		this.renderTagSection(containerEl, names);
-		this.renderAppearanceSettings(containerEl);
-		this.renderDailyNoteSettings(containerEl);
-		this.renderNewEventSettings(containerEl, names);
-		this.renderPropertySettings(containerEl, names);
+	override getSettingDefinitions(): SettingDefinitionItem[] {
+		const settings = () => this.plugin.settings;
+		// One metadata-cache pass, on the first row that needs it: never when Obsidian builds
+		// these definitions at load to index them for search.
+		let names: VaultNames | null = null;
+		const vaultNames = () => (names ??= readVaultNames(this.app));
+		const font = (role: "heading" | "body" | "mono", name: string, desc: string) =>
+			fontRoleDefinitions({ role, name, desc, defaultLabel: "Calendar default (theme fonts)", settings });
+
+		return [
+			{ type: "group", heading: "Tag hues", items: [this.tagRow(vaultNames)] },
+			{
+				type: "group",
+				heading: "Appearance",
+				items: [
+					{
+						name: "Column alignment",
+						desc: "Line months up by date (day 1 under day 1) or by weekday.",
+						control: { type: "dropdown", key: "alignMode", options: { date: "Date (1–31)", weekday: "Weekday" } },
+					},
+					...font("heading", "Heading font", "The toolbar, event names on bars and the tooltip title."),
+					...font("body", "Body font", "Tooltip descriptions."),
+					...font("mono", "Monospace font", "Not used by the calendar yet."),
+					{
+						name: "Japanese weekday labels",
+						desc: "Show weekdays as single kanji (日 月 火 水 木 金 土).",
+						aliases: ["kanji"],
+						control: { type: "toggle", key: "japaneseWeekdayLabels" },
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Daily notes",
+				items: [
+					this.highlightRow(),
+					{
+						name: "Indicator style",
+						desc: "How a day with a daily note is marked.",
+						control: { type: "dropdown", key: "dailyNoteStyle", options: { tint: "Background tint", "border-top": "Top edge line" } },
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "New event",
+				items: [
+					{
+						name: "Folder",
+						desc: "Where right-click creates new event notes. Empty means the vault root.",
+						control: { type: "folder", key: "newEventFolder", placeholder: "Vault root" },
+					},
+					this.dateFormatRow(),
+					{
+						name: "Template",
+						desc: this.templateDesc(),
+						aliases: ["templater"],
+						control: { type: "file", key: "newEventTemplate", placeholder: "No template", filter: (file) => file.extension === "md" },
+					},
+				],
+			},
+			{
+				type: "group",
+				heading: "Frontmatter properties",
+				items: [
+					{
+						name: "Bar label",
+						desc: "The note's file name, or a property of the note. An empty property field below reads the default shown in grey.",
+						aliases: ["title"],
+						control: { type: "dropdown", key: "barLabel", options: { file: "File name", property: "Property" } },
+					},
+					...PROPERTY_ROWS.map((row) => this.propertyRow(row, vaultNames)),
+				],
+			},
+		];
 	}
 
 	// ---- Tag hues ----
 
-	private renderTagSection(containerEl: HTMLElement, names: VaultNames): void {
-		new Setting(containerEl).setName("Tag hues").setHeading();
-		containerEl.createEl("p", {
-			text: "Click a tag to choose its hue and icon. Outlined tags take the next hue in order.",
-			cls: "setting-item-description",
-		});
+	/** The tag chips. Search finds the row by any tag that has a chosen hue or icon. */
+	private tagRow(vaultNames: () => VaultNames): SettingDefinitionRender {
+		const { colorMap, iconMap } = this.plugin.settings;
+		const configured = new Set([...Object.keys(colorMap), ...Object.keys(iconMap)]);
+		return {
+			name: "Hue and icon by tag",
+			desc: "Click a tag to choose its hue and icon. Outlined tags take the next hue in order.",
+			aliases: ["tag hues", "colour", "color", "icon", ...[...configured].map(categoryLabel)],
+			render: (setting) => {
+				setting.settingEl.addClass("lc-tag-setting");
+				this.renderTagChips(setting.settingEl.createDiv("lc-tag-chips"), vaultNames());
+				return () => this.popover?.close();
+			},
+		};
+	}
 
+	private renderTagChips(wrap: HTMLElement, names: VaultNames): void {
 		const { colorMap, iconMap } = this.plugin.settings;
 		const { items } = this.plugin.getCalendarData(new Date().getFullYear());
 		const chips = tagChips(buildTagColorMap(items, colorMap), colorMap, iconMap, names.calendarTags);
-
-		const wrap = containerEl.createDiv("setting-group").createDiv("setting-items lc-tag-chips");
 		for (const chip of chips) {
 			const button = this.tagChipButton(wrap, chip);
 			button.addEventListener("click", () => this.openTagEditor(chip, button));
@@ -136,7 +216,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		addHueRow(popover.el, chip.chosen ? chip.hue : null, true, (hue) => {
 			if (hue) colorMap[chip.tag] = hue;
 			else delete colorMap[chip.tag];
-			void this.save().then(() => this.refresh());
+			void this.save().then(() => this.rebuild());
 		});
 
 		new IconField(this.app, popover.el, {
@@ -145,7 +225,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 			onCommit: (value) => {
 				if (value) iconMap[chip.tag] = value;
 				else delete iconMap[chip.tag];
-				void this.save().then(() => this.refresh());
+				void this.save().then(() => this.rebuild());
 			},
 		});
 
@@ -155,7 +235,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 			remove.addEventListener("click", () => {
 				delete colorMap[chip.tag];
 				delete iconMap[chip.tag];
-				void this.save().then(() => this.refresh());
+				void this.save().then(() => this.rebuild());
 			});
 		}
 		popover.focusFirst();
@@ -185,7 +265,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 				return;
 			}
 			colorMap[tag] = hue;
-			void this.save().then(() => this.refresh());
+			void this.save().then(() => this.rebuild());
 		};
 		add.addEventListener("click", submit);
 		input.addEventListener("keydown", (evt) => {
@@ -194,94 +274,37 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		popover.focusFirst();
 	}
 
-	// ---- Appearance ----
-
-	private renderAppearanceSettings(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName("Appearance").setHeading();
-		const items = containerEl.createDiv("setting-group").createDiv("setting-items");
-
-		new Setting(items)
-			.setName("Column alignment")
-			.setDesc("Line months up by date (day 1 under day 1) or by weekday.")
-			.addDropdown((dd) =>
-				dd
-					.addOption("date", "Date (1–31)")
-					.addOption("weekday", "Weekday")
-					.setValue(this.plugin.settings.alignMode)
-					.onChange(async (value) => {
-						this.plugin.settings.alignMode = value as AlignMode;
-						await this.save();
-					}),
-			);
-
-		const fontRow = (role: FontRole, name: string, desc: string) => addFontRoleSetting(items, {
-			role,
-			name,
-			desc,
-			settings: this.plugin.settings,
-			defaultLabel: "Calendar default (theme fonts)",
-			onChange: () => void this.save(),
-		});
-		fontRow("heading", "Heading font", "The toolbar, event names on bars and the tooltip title.");
-		fontRow("body", "Body font", "Tooltip descriptions.");
-		fontRow("mono", "Monospace font", "Not used by the calendar yet.");
-
-		new Setting(items)
-			.setName("Japanese weekday labels")
-			.setDesc("Show weekdays as single kanji (日 月 火 水 木 金 土).")
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.japaneseWeekdayLabels)
-					.onChange(async (value) => {
-						this.plugin.settings.japaneseWeekdayLabels = value;
-						await this.save();
-					}),
-			);
-	}
-
 	// ---- Daily notes ----
 
-	private renderDailyNoteSettings(containerEl: HTMLElement): void {
-		new Setting(containerEl).setName("Daily notes").setHeading();
-		const items = containerEl.createDiv("setting-group").createDiv("setting-items");
-
-		const custom = this.plugin.settings.dailyNoteColor;
-		const colour = new Setting(items)
-			.setName("Highlight colour")
-			.setDesc(custom ? "Marks days that have a daily note. Custom colour." : "Marks days that have a daily note. Follows the accent colour.");
-		if (custom) {
-			colour.addExtraButton((btn) =>
-				btn.setIcon("rotate-ccw").setTooltip("Use the accent colour").onClick(async () => {
-					this.plugin.settings.dailyNoteColor = null;
-					await this.save();
-					this.refresh();
-				}),
-			);
-		}
-		colour.addColorPicker((picker) =>
-			picker
-				.setValue(custom ?? this.accentHex() ?? "#7f6df2")
-				.onChange(async (value) => {
-					const wasAccent = this.plugin.settings.dailyNoteColor === null;
-					this.plugin.settings.dailyNoteColor = value;
-					await this.save();
-					if (wasAccent) this.refresh();
-				}),
-		);
-
-		new Setting(items)
-			.setName("Indicator style")
-			.setDesc("How a day with a daily note is marked.")
-			.addDropdown((dd) =>
-				dd
-					.addOption("tint", "Background tint")
-					.addOption("border-top", "Top edge line")
-					.setValue(this.plugin.settings.dailyNoteStyle)
-					.onChange(async (value) => {
-						this.plugin.settings.dailyNoteStyle = value as DailyNoteStyle;
+	/** A colour picker; `null` follows the accent, so a reset button shows only for a custom colour. */
+	private highlightRow(): SettingDefinitionRender {
+		return {
+			name: "Highlight colour",
+			desc: "Marks days that have a daily note.",
+			aliases: ["color", "daily note colour"],
+			render: (setting) => {
+				const settings = this.plugin.settings;
+				const custom = settings.dailyNoteColor;
+				setting.setDesc(custom ? "Marks days that have a daily note. Custom colour." : "Marks days that have a daily note. Follows the accent colour.");
+				if (custom) {
+					setting.addExtraButton((btn) =>
+						btn.setIcon("rotate-ccw").setTooltip("Use the accent colour").onClick(async () => {
+							settings.dailyNoteColor = null;
+							await this.save();
+							this.rebuild();
+						}),
+					);
+				}
+				setting.addColorPicker((picker) =>
+					picker.setValue(custom ?? this.accentHex() ?? "#7f6df2").onChange(async (value) => {
+						const wasAccent = settings.dailyNoteColor === null;
+						settings.dailyNoteColor = value;
 						await this.save();
+						if (wasAccent) this.rebuild();
 					}),
-			);
+				);
+			},
+		};
 	}
 
 	/** The theme's accent as `#rrggbb`, so the colour picker can start from it. */
@@ -295,129 +318,60 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 
 	// ---- New event ----
 
-	private renderNewEventSettings(containerEl: HTMLElement, names: VaultNames): void {
-		new Setting(containerEl).setName("New event").setHeading();
-		const items = containerEl.createDiv("setting-group").createDiv("setting-items");
-		const settings = this.plugin.settings;
-
-		new Setting(items)
-			.setName("Folder")
-			.setDesc("Where right-click creates new event notes. Empty means the vault root.")
-			.addText((text) => {
-				text
-					.setPlaceholder("Events")
-					.setValue(settings.newEventFolder)
-					.onChange(async (value) => {
-						settings.newEventFolder = value.trim();
-						await this.save();
-					});
-				text.inputEl.addClass("lc-path-input");
-				new ListSuggest(this.app, text.inputEl, () => names.folders);
-			});
-
-		const format = new Setting(items).setName("Filename date format");
-		format.descEl.appendText("Moment.js format for the date prefix. New notes start with ");
-		const preview = format.descEl.createSpan({ cls: "lc-format-preview" });
-		const showPreview = (format: string) => preview.setText(datePrefix(new Date(), { folder: "", format }));
-		showPreview(settings.newEventDateFormat);
-		format.addText((text) =>
-			text
-				.setPlaceholder("YYYY-MM-DD")
-				.setValue(settings.newEventDateFormat)
-				.onChange(async (value) => {
-					settings.newEventDateFormat = value.trim() || "YYYY-MM-DD";
-					showPreview(value.trim());
-					await this.save();
-				}),
-		);
-
-		const template = new Setting(items)
-			.setName("Template")
-			.setDesc("Applied with Templater when a new event note is created. Empty means plain frontmatter.");
-		const warning = template.descEl.createDiv("lc-setting-warning");
-		const templater = (this.app as AppWithPlugins).plugins?.enabledPlugins?.has("templater-obsidian") ?? false;
-		const checkTemplate = (path: string) => {
-			if (!path) warning.setText("");
-			else if (!templater) warning.setText("Templater is off, so new notes skip the template.");
-			else warning.setText(names.files.includes(path) ? "" : `No file at ${path}.`);
+	/** The format with a live preview, updated in place on each keystroke. */
+	private dateFormatRow(): SettingDefinitionRender {
+		return {
+			name: "Filename date format",
+			desc: "Moment.js format for the date prefix.",
+			aliases: ["moment", "date prefix", "file name"],
+			render: (setting) => {
+				const settings = this.plugin.settings;
+				const line = setting.descEl.createDiv({ text: "New notes start with " });
+				const preview = line.createSpan({ cls: "lc-format-preview" });
+				const show = (format: string) => preview.setText(datePrefix(new Date(), { folder: "", format }));
+				show(settings.newEventDateFormat);
+				setting.addText((text) =>
+					text
+						.setPlaceholder("YYYY-MM-DD")
+						.setValue(settings.newEventDateFormat)
+						.onChange(async (value) => {
+							settings.newEventDateFormat = value.trim() || "YYYY-MM-DD";
+							show(value.trim());
+							await this.save();
+						}),
+				);
+			},
 		};
-		checkTemplate(settings.newEventTemplate);
-		template.addText((text) => {
-			text
-				.setPlaceholder("Templates/Event.md")
-				.setValue(settings.newEventTemplate)
-				.onChange(async (value) => {
-					settings.newEventTemplate = value.trim();
-					checkTemplate(settings.newEventTemplate);
-					await this.save();
-				});
-			text.inputEl.addClass("lc-path-input");
-			new ListSuggest(this.app, text.inputEl, () => names.files);
-		});
+	}
+
+	private templateDesc(): string {
+		const desc = "Applied with Templater when a new event note is created. Empty means plain frontmatter.";
+		const templater = (this.app as AppWithPlugins).plugins?.enabledPlugins?.has("templater-obsidian") ?? false;
+		return templater ? desc : `${desc} Templater is off, so new notes skip the template.`;
 	}
 
 	// ---- Frontmatter properties ----
 
-	private renderPropertySettings(containerEl: HTMLElement, names: VaultNames): void {
-		new Setting(containerEl).setName("Frontmatter properties").setHeading();
-		containerEl.createEl("p", {
-			text: "Which note properties the calendar reads. An empty field reads the default shown in grey.",
-			cls: "setting-item-description",
-		});
-		const items = containerEl.createDiv("setting-group").createDiv("setting-items");
-		const mapping = this.plugin.settings.defaultMapping;
-
-		const isFilename = mapping.titleProp === "__filename__";
-		const title = new Setting(items)
-			.setName("Bar label")
-			.setDesc(isFilename ? "The note's file name." : "A property of the note.")
-			.addDropdown((dd) =>
-				dd
-					.addOption("file", "File name")
-					.addOption("property", "Property")
-					.setValue(isFilename ? "file" : "property")
-					.onChange(async (value) => {
-						mapping.titleProp = value === "file" ? "__filename__" : "title";
-						await this.save();
-						this.refresh();
-					}),
-			);
-		if (!isFilename) {
-			this.addPropertyInput(title, names, mapping.titleProp, "title", (value) => { mapping.titleProp = value || "title"; });
-		}
-
-		for (const field of PROPERTY_FIELDS) {
-			const setting = new Setting(items).setName(field.name).setDesc(field.desc);
-			this.addPropertyInput(setting, names, mapping[field.key], field.fallback, (value) => { mapping[field.key] = value || field.fallback; });
-		}
-
-		const description = new Setting(items).setName("Description").setDesc("The tooltip's third line. Empty hides it.");
-		this.addPropertyInput(description, names, mapping.descriptionProp, "none", (value) => { mapping.descriptionProp = value; });
-	}
-
-	/** A property-name field: suggests the vault's keys and warns about a key no note has. */
-	private addPropertyInput(
-		setting: Setting,
-		names: VaultNames,
-		value: string,
-		placeholder: string,
-		apply: (value: string) => void,
-	): void {
-		const warning = setting.descEl.createDiv("lc-setting-warning");
-		const check = (key: string) => warning.setText(key && !names.properties.includes(key) ? `No note has a "${key}" property yet.` : "");
-		check(value);
-		setting.addText((text) => {
-			text
-				.setPlaceholder(placeholder)
-				.setValue(value)
-				.onChange(async (typed) => {
-					const key = typed.trim();
-					apply(key);
-					check(key);
-					await this.save();
+	/** A property-name field that suggests the vault's keys. The label's shows only for a property. */
+	private propertyRow(row: (typeof PROPERTY_ROWS)[number], vaultNames: () => VaultNames): SettingDefinitionRender {
+		return {
+			name: row.name,
+			desc: row.desc,
+			aliases: ["frontmatter", "property"],
+			visible: row.key === "titleProp" ? () => this.plugin.settings.defaultMapping.titleProp !== FILENAME_TITLE : true,
+			render: (setting) => {
+				setting.addText((text) => {
+					text
+						.setPlaceholder(row.fallback || "none")
+						.setValue(readProperty(this.plugin.settings, row.key))
+						.onChange(async (typed) => {
+							writeProperty(this.plugin.settings, row.key, typed);
+							await this.save();
+						});
+					new ListSuggest(this.app, text.inputEl, () => vaultNames().properties);
 				});
-			new ListSuggest(this.app, text.inputEl, () => names.properties);
-		});
+			},
+		};
 	}
 }
 
