@@ -1,5 +1,7 @@
 import type { SettingDefinition } from 'obsidian';
 import { type FontRole, type FontRoleSettings } from './font-roles.ts';
+/** The saved keys the rows bind, so a tab that types its control keys can take the rows as they are. */
+export type FontRoleKey = keyof FontRoleSettings;
 export interface FontRoleDefinitionOptions {
     role: FontRole;
     name: string;
@@ -15,4 +17,4 @@ export interface FontRoleDefinitionOptions {
  * `refreshDomState()` after a source change, or the custom row keeps the
  * visibility it had before.
  */
-export declare function fontRoleDefinitions(opts: FontRoleDefinitionOptions): SettingDefinition[];
+export declare function fontRoleDefinitions(opts: FontRoleDefinitionOptions): SettingDefinition<FontRoleKey>[];
