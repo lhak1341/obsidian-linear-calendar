@@ -1,7 +1,6 @@
 import { debounce } from "obsidian";
 import type { TFile } from "obsidian";
 import type { DailyNoteStyle } from "../types";
-import { MAX_WATERFALL_COLS_VERT } from "../constants";
 import type { RangeCell, RangeRow, ResolvedRange } from "../utils/viewRange";
 
 function computeTint(color: string | null, hover: boolean): string {
@@ -28,7 +27,6 @@ export interface RowRef {
 	barsContainer: HTMLElement;
 	weekdayOffset: number;
 	totalCols: number;
-	layout: "horizontal" | "vertical";
 }
 
 export interface GridRenderCallbacks {
@@ -77,18 +75,13 @@ export class GridRenderer {
 		this.onDayDblClick = callbacks.onDayDblClick;
 		this.onDayContextMenu = callbacks.onDayContextMenu;
 
-		this.rowRefs = range.layout === "vertical" ? this.renderVertical(range.rows) : this.renderHorizontal(range.rows);
+		this.rowRefs = this.renderRows(range.rows);
 		return this.rowRefs;
 	}
 
 	/** One `.lc-month-row` per range row, days along the columns. */
-	private renderHorizontal(rows: RangeRow[]): RowRef[] {
+	private renderRows(rows: RangeRow[]): RowRef[] {
 		this.containerEl.empty();
-		this.containerEl.removeClass("lc-vert-grid");
-		this.containerEl.addClass("linear-calendar-grid");
-		this.containerEl.style.removeProperty("grid-template-columns");
-		this.containerEl.style.removeProperty("grid-template-rows");
-		this.containerEl.style.removeProperty("min-width");
 
 		return rows.map((range, row) => {
 			const rowEl = this.containerEl.createDiv({ cls: "lc-month-row" });
@@ -113,40 +106,7 @@ export class GridRenderer {
 			}
 
 			const barsContainer = daysGrid.createDiv({ cls: "lc-bars-container" });
-			return { row, barsContainer, weekdayOffset: range.weekdayOffset, totalCols: range.columns, layout: "horizontal" };
-		});
-	}
-
-	/** One column per range row (a year's months), days down the grid rows. */
-	private renderVertical(rows: RangeRow[]): RowRef[] {
-		this.containerEl.empty();
-
-		this.containerEl.removeClass("linear-calendar-grid");
-		this.containerEl.addClass("lc-vert-grid");
-		this.containerEl.style.removeProperty("min-width");
-
-		// Month headers (row 1)
-		rows.forEach((range, row) => {
-			const header = this.containerEl.createDiv({ cls: "lc-vert-month-header" });
-			header.textContent = range.label;
-			header.style.gridColumn = `${row + 1}`;
-		});
-
-		// Per-month containers — each holds day cells (col 1) + bars (cols 2+)
-		return rows.map((range, row) => {
-			const monthCol = this.containerEl.createDiv({ cls: "lc-vert-month-col" });
-			monthCol.style.gridColumn = `${row + 1}`;
-			monthCol.style.gridTemplateRows = `repeat(${range.columns}, var(--lc-vert-row-h, 20px))`;
-			monthCol.style.gridTemplateColumns = `22px repeat(${MAX_WATERFALL_COLS_VERT}, 16px)`;
-
-			for (const cell of range.cells) {
-				const cellEl = monthCol.createDiv({ cls: "lc-vert-day-cell" });
-				cellEl.style.gridRow = `${cell.column + 1}`;
-				cellEl.dataset.day = String(cell.day);
-				this.populateDayCell(cellEl, cell);
-			}
-
-			return { row, barsContainer: monthCol, weekdayOffset: range.weekdayOffset, totalCols: MAX_WATERFALL_COLS_VERT, layout: "vertical" };
+			return { row, barsContainer, weekdayOffset: range.weekdayOffset, totalCols: range.columns };
 		});
 	}
 

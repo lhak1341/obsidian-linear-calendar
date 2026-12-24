@@ -135,18 +135,17 @@ export function packSegments(segments: RowSegment[], maxLanes: number): Placemen
 }
 
 /**
- * CSS grid placement for a slice in `lane`. Horizontal: days run along columns, lanes stack below
- * the header (grid row 1). Vertical: days run down grid rows, the first column holds the date.
+ * CSS grid placement for a slice in `lane`: days run along columns, lanes stack below the header
+ * (grid row 1).
  * `weekdayOffset` shifts day 1 to its weekday column (0 in date-aligned mode).
  */
 export function gridArea(
 	span: DaySpan,
 	lane: number,
 	weekdayOffset: number,
-	layout: "horizontal" | "vertical",
 ): { gridColumn: string; gridRow: string } {
-	const days = `${weekdayOffset + span.startDay} / span ${span.endDay - span.startDay + 1}`;
-	return layout === "vertical"
-		? { gridColumn: `${lane + 2}`, gridRow: days }
-		: { gridColumn: days, gridRow: `${lane + 2}` };
+	return {
+		gridColumn: `${weekdayOffset + span.startDay} / span ${span.endDay - span.startDay + 1}`,
+		gridRow: `${lane + 2}`,
+	};
 }

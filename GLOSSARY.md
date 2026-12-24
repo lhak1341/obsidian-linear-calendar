@@ -28,10 +28,10 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Daily note**: the note for one date, located via another plugin's folder and format settings. Looked up only through `DailyNotes.get(year, month, day)` (0-based month); no caller builds the `YYYY-MM-DD` key.
 
-**View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the layout, horizontal or vertical, and the align mode) or a **day window**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
+**View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode) or a **day window**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
 
 **Day window**: a run of consecutive days (`DayWindow`: a start and a count) drawn as a single row, crossing months and years. A first of a month after the row's first column is labelled "M/1".
 
-**Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped per layout.
+**Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped by the range.
 
 **Rolling strip** (`mountRollingStrip`): a 30-day day-window embed of the calendar, mounted by `obsidian-lhak-dashboard`, starting today and paged by 30 days. Implemented by `RollingStrip` (`view/RollingStrip.ts`), a sibling host to `LinearCalendarView` with its own resize policy (ADR-0001). Replaced the single-month month strip (68da6f5).

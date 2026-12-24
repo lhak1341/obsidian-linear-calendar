@@ -46,14 +46,7 @@ export class NowIndicator {
 		const rowRef = this.rowRefs[position.row];
 		if (!rowRef) return;
 
-		if (rowRef.layout === "vertical") {
-			this.markTodayVertical(rowRef, position.column);
-		} else {
-			this.markTodayHorizontal(rowRef, position.column);
-		}
-	}
-
-	private markTodayHorizontal(rowRef: RowRef, column: number): void {
+		const { column } = position;
 		const daysGrid = rowRef.barsContainer.parentElement;
 		if (!daysGrid) return;
 
@@ -75,22 +68,9 @@ export class NowIndicator {
 		this.createdElements.push(outline);
 	}
 
-	private markTodayVertical(rowRef: RowRef, column: number): void {
-		// Rectangle highlight on today's day-number span only
-		const cell = [...rowRef.barsContainer.querySelectorAll<HTMLElement>(".lc-vert-day-cell")]
-			.find((el) => el.style.gridRow === String(column + 1));
-		const numSpan = cell?.querySelector<HTMLElement>(".lc-day-num");
-		if (numSpan) {
-			numSpan.addClass("lc-today-vert-cell");
-			this.markedElements.push(numSpan);
-		}
-	}
-
 	private clearMarks(): void {
 		for (const el of this.markedElements) {
 			el.removeClass("lc-today-circle");
-			el.removeClass("lc-today-vert-col");
-			el.removeClass("lc-today-vert-cell");
 		}
 		this.markedElements = [];
 

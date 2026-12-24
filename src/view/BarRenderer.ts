@@ -36,14 +36,12 @@ export class BarRenderer {
 		tagColorMap: Map<string, TagHue>,
 		tagIconMap: Map<string, string>,
 	): void {
-		const isVertical = rowRefs[0]?.layout === "vertical";
-
 		this.dragHandler.cleanup();
 		const dragScene = { rowRefs, layout };
 
 		for (const rowRef of rowRefs) {
 			for (const { segment, lane } of layout.placementsFor(rowRef.row)) {
-				const barEl = this.createBarEl(rowRef, segment, lane, isVertical);
+				const barEl = this.createBarEl(rowRef, segment, lane);
 				this.decorateBar(barEl, segment, tagColorMap, tagIconMap);
 
 				barEl.addEventListener("click", (evt) => {
@@ -63,28 +61,17 @@ export class BarRenderer {
 
 				this.attachContextMenu(barEl, segment.item.filePath);
 
-				if (!isVertical && canDrag(segment.item)) {
+				if (canDrag(segment.item)) {
 					this.dragHandler.attach(barEl, segment, dragScene);
 				}
 			}
 		}
 	}
 
-	private createBarEl(
-		rowRef: RowRef,
-		segment: RowSegment,
-		lane: number,
-		isVertical: boolean,
-	): HTMLElement {
-		const isSingleDay = isVertical && segment.endDay === segment.startDay;
-		const barEl = rowRef.barsContainer.createDiv({
-			cls: isVertical
-				? `calendar-bar calendar-bar-vert${isSingleDay ? " calendar-bar-vert-single" : ""}`
-				: "calendar-bar",
-			attr: { tabindex: "0" },
-		});
+	private createBarEl(rowRef: RowRef, segment: RowSegment, lane: number): HTMLElement {
+		const barEl = rowRef.barsContainer.createDiv({ cls: "calendar-bar", attr: { tabindex: "0" } });
 
-		const area = gridArea(segment, lane, rowRef.weekdayOffset, rowRef.layout);
+		const area = gridArea(segment, lane, rowRef.weekdayOffset);
 		barEl.style.gridColumn = area.gridColumn;
 		barEl.style.gridRow = area.gridRow;
 		return barEl;

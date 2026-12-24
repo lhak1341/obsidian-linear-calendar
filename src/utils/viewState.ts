@@ -4,7 +4,6 @@ export type ViewState = {
 	/** Category keys; the set is rebuilt from this array at runtime. */
 	hiddenCategories: string[];
 	rowHeight: number;
-	layout: "horizontal" | "vertical";
 };
 
 /** Years below 100 would be read by `new Date(year, …)` as 19xx. */
@@ -31,6 +30,5 @@ export function restoreViewState(raw: unknown, fallback: ViewState): ViewState {
 		rowHeight: typeof s.rowHeight === "number" && Number.isFinite(s.rowHeight)
 			? Math.min(MAX_ROW_HEIGHT, Math.max(0, s.rowHeight))
 			: fallback.rowHeight,
-		layout: s.layout === "horizontal" || s.layout === "vertical" ? s.layout : fallback.layout,
 	};
 }

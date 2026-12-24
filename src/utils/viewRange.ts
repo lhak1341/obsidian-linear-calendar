@@ -1,5 +1,5 @@
 import type { AlignMode, CalendarItem } from "../types";
-import { MAX_WATERFALL_COLS_VERT, MAX_WATERFALL_ROWS } from "../constants";
+import { MAX_WATERFALL_ROWS } from "../constants";
 import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type RowSegment } from "./barLayout";
 import { dayNumber, daysInMonth } from "./dateUtils";
 
@@ -10,15 +10,15 @@ export interface DayWindow {
 }
 
 /**
- * What a calendar shows: a whole year (one row per month, horizontal or vertical) or a day
+ * What a calendar shows: a whole year (one row per month) or a day
  * window (one row of consecutive days). Hosts build this plain value; `resolveRange` answers
  * every question about it, so no renderer branches on the kind.
  */
 export type ViewRange =
-	| { kind: "year"; year: number; layout: "horizontal" | "vertical"; alignMode: AlignMode }
+	| { kind: "year"; year: number; alignMode: AlignMode }
 	| ({ kind: "window" } & DayWindow);
 
-/** One day in a row. `column` is 0-based within the row (in a vertical year, the grid row). */
+/** One day in a row. `column` is 0-based within the row. */
 export interface RangeCell {
 	year: number;
 	/** 0-indexed. */
@@ -38,7 +38,7 @@ export interface RangeRow {
 	/** Columns before day 1 (weekday alignment); bar spans are shifted by it. */
 	weekdayOffset: number;
 	cells: RangeCell[];
-	/** 0-based columns drawn as blank cells after the last day (date-aligned horizontal year only). */
+	/** 0-based columns drawn as blank cells after the last day (date-aligned year only). */
 	emptyColumns: number[];
 }
 
@@ -49,7 +49,6 @@ export interface RangePosition {
 }
 
 export interface ResolvedRange {
-	readonly layout: "horizontal" | "vertical";
 	readonly rows: RangeRow[];
 	/** First and last day the range shows: what to ask the data source for (bars and chip counts). */
 	readonly first: Date;
@@ -63,10 +62,10 @@ export interface ResolvedRange {
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function resolveRange(range: ViewRange): ResolvedRange {
-	return range.kind === "year" ? resolveYear(range.year, range.layout, range.alignMode) : resolveWindow(range);
+	return range.kind === "year" ? resolveYear(range.year, range.alignMode) : resolveWindow(range);
 }
 
-function resolveYear(year: number, layout: "horizontal" | "vertical", alignMode: AlignMode): ResolvedRange {
+function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
 	const offsetOf = (month: number) => (alignMode === "weekday" ? new Date(year, month, 1).getDay() : 0);
 	let columns = 31;
 	for (let m = 0; m < 12; m++) columns = Math.max(columns, offsetOf(m) + daysInMonth(year, m));
@@ -78,17 +77,15 @@ function resolveYear(year: number, layout: "horizontal" | "vertical", alignMode:
 		const cells = Array.from({ length: days }, (_, i): RangeCell => ({
 			year, month, day: i + 1, column: weekdayOffset + i, weekday: (firstDow + i) % 7, monthStart: false,
 		}));
-		const padded = alignMode === "date" && layout === "horizontal";
-		const emptyColumns = padded ? Array.from({ length: columns - days }, (_, i) => days + i) : [];
+		const emptyColumns = alignMode === "date" ? Array.from({ length: columns - days }, (_, i) => days + i) : [];
 		return { label, columns, weekdayOffset, cells, emptyColumns };
 	});
 
 	return {
-		layout,
 		rows,
 		first: new Date(year, 0, 1),
 		last: new Date(year, 11, 31),
-		layoutBars: (items) => layoutBars(items, year, layout === "vertical" ? MAX_WATERFALL_COLS_VERT : MAX_WATERFALL_ROWS),
+		layoutBars: (items) => layoutBars(items, year, MAX_WATERFALL_ROWS),
 		locate: (date) =>
 			date.getFullYear() === year
 				? { row: date.getMonth(), column: offsetOf(date.getMonth()) + date.getDate() - 1 }
@@ -116,7 +113,6 @@ function resolveWindow(window: DayWindow): ResolvedRange {
 	};
 
 	return {
-		layout: "horizontal",
 		rows: [row],
 		first: dayAt(window.start, 0),
 		last: windowEnd(window),

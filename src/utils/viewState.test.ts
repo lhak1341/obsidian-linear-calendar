@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { restoreViewState, type ViewState } from "./viewState";
 
-const fallback: ViewState = { year: 2026, hiddenCategories: ["a"], rowHeight: 10, layout: "horizontal" };
+const fallback: ViewState = { year: 2026, hiddenCategories: ["a"], rowHeight: 10 };
 
 describe("restoreViewState", () => {
 	it("applies a full valid state", () => {
-		const raw = { year: 2030, hiddenCategories: ["x", "y"], rowHeight: 40, layout: "vertical" };
+		const raw = { year: 2030, hiddenCategories: ["x", "y"], rowHeight: 40 };
 		expect(restoreViewState(raw, fallback)).toEqual(raw);
 	});
 
@@ -17,9 +17,9 @@ describe("restoreViewState", () => {
 		expect(restoreViewState(raw, fallback)).toEqual(fallback);
 	});
 
-	it("rejects an unknown layout without losing the other fields", () => {
-		expect(restoreViewState({ year: 2030, layout: "diagonal" }, fallback))
-			.toEqual({ ...fallback, year: 2030 });
+	it("ignores the layout an older version saved, keeping the other fields", () => {
+		const raw = { year: 2030, hiddenCategories: ["x"], rowHeight: 40, layout: "vertical" };
+		expect(restoreViewState(raw, fallback)).toEqual({ year: 2030, hiddenCategories: ["x"], rowHeight: 40 });
 	});
 
 	it.each([0, 50, 999, 10000, 3.5, 2030.5, NaN, Infinity, "2030"])("rejects year %j", (year) => {

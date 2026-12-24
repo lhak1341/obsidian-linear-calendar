@@ -12,6 +12,14 @@
 - Files importing `obsidian` **are** testable: `vitest.config.ts` aliases `obsidian` to `test/obsidian-stub.ts`, a runtime shim for the types-only npm package. Add a symbol to the stub when a file under test starts importing one — a missing export surfaces as an ordinary undefined-binding failure, not the old whole-file "Failed to resolve entry for package obsidian".
 - `src/utils/frontmatterUtils.test.ts` is the worked example: fake `App` with `vault.getAbstractFileByPath` + `fileManager.processFrontMatter`/`renameFile`, real `TFile`/`TFolder` from the stub so `instanceof` holds.
 
+## Prototyping with this code
+
+- Inside Obsidian: build a second plugin into `test-vault/.obsidian/plugins/` whose entry (in the gitignored `temp/`) imports `src/` directly, and take the shared collaborators from the running plugin (`app.plugins.plugins["lhak-linear-calendar"].calendarDeps()`, private only to TypeScript). It then needs no change under `src/`, and gets the real stylesheet and settings. Its bundle has its own `lucide-icons.ts`, so call `registerLucideIcons()` in its `onload` or missing-icon lookups fail.
+
+- In a browser: bundle the real layout, category and colour code instead of rewriting it: esbuild with `alias: { obsidian: <repo>/test/obsidian-stub.ts }`. The page must supply Obsidian's theme variables (`--background-primary`, `--color-blue`, …) on or above `.lk-root`, or every `--lk-` role is empty. Icons come from `src/lucide-icon-svgs.json`; the stub has no `setIcon`.
+
+- Drive a prototype with real pointer events at screen coordinates (CDP `Input.dispatchMouseEvent`; worked example `temp/form-prototype/drive.ts`), not `el.click()` or screenshots alone: only they catch a control that moves between press and release. With a mouse, pressing a button blurs the focused field, so a layout that follows the keyboard shifts and the click is lost; `preventDefault()` on `mousedown` keeps focus.
+
 ## Frontmatter tag format (API gotcha)
 
 - `frontmatter.tags` — no `#` prefix: `"linear-calendar/work"`

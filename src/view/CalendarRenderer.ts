@@ -56,7 +56,7 @@ interface CalendarRendererCallbacks extends CalendarInteractions {
  * One calendar in one host. It keeps itself fresh: it subscribes to items, daily notes and settings
  * (`subscribeRepaints` decides how much each repaints), owns the category filter and the
  * note-mutating callbacks. A host calls `render()` after its own state changes (navigation,
- * layout, paging, resize) and `cleanup()` when it closes. Construction and resize policy stay
+ * paging, resize) and `cleanup()` when it closes. Construction and resize policy stay
  * with each host (ADR-0001).
  */
 export class CalendarRenderer {
@@ -141,10 +141,7 @@ export class CalendarRenderer {
 		const rowRefs = this.gridRenderer.getRowRefs();
 		if (!this.current || rowRefs.length === 0) return;
 
-		for (const rowRef of rowRefs) {
-			// Vertical layout reuses the month column (day cells included) as barsContainer — remove bars only.
-			rowRef.barsContainer.querySelectorAll(":scope > .calendar-bar").forEach((el) => el.remove());
-		}
+		for (const rowRef of rowRefs) rowRef.barsContainer.empty();
 
 		this.renderVisibleBars(rowRefs);
 	}
@@ -173,12 +170,7 @@ export class CalendarRenderer {
 	 * calls this on every input event, so folding it into render() would rebuild every day cell per tick.
 	 */
 	updateRowHeight(rowHeight: number): void {
-		const grid = this.gridRenderer.getContainer();
-		if (this.current?.layout === "vertical") {
-			grid.style.setProperty("--lc-vert-row-h", `${20 + rowHeight * 0.4}px`);
-		} else {
-			grid.style.setProperty("--lc-row-min", `${rowHeight * 3}px`);
-		}
+		this.gridRenderer.getContainer().style.setProperty("--lc-row-min", `${rowHeight * 3}px`);
 	}
 
 	cleanup(): void {

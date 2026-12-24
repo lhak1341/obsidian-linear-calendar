@@ -52,4 +52,3 @@ export function hueColour(hue: TagHue): string {
 }
 
 export const MAX_WATERFALL_ROWS = 8;
-export const MAX_WATERFALL_COLS_VERT = 3;

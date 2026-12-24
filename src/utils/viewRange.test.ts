@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarItem } from "../types";
-import { MAX_WATERFALL_COLS_VERT, MAX_WATERFALL_ROWS } from "../constants";
+import { MAX_WATERFALL_ROWS } from "../constants";
 import { dayAt, resolveRange, windowEnd, type ViewRange } from "./viewRange";
 
-const year = (y: number, alignMode: "date" | "weekday" = "date", layout: "horizontal" | "vertical" = "horizontal"): ViewRange =>
-	({ kind: "year", year: y, layout, alignMode });
+const year = (y: number, alignMode: "date" | "weekday" = "date"): ViewRange =>
+	({ kind: "year", year: y, alignMode });
 const nov6 = { start: new Date(2026, 10, 6), days: 30 };
 const dec20 = { start: new Date(2026, 11, 20), days: 30 };
 const win = (w: { start: Date; days: number }): ViewRange => ({ kind: "window", ...w });
@@ -31,8 +31,7 @@ describe("windowEnd", () => {
 
 describe("year rows", () => {
 	it("has one row per month, labelled", () => {
-		const { rows, layout } = resolveRange(year(2026));
-		expect(layout).toBe("horizontal");
+		const { rows } = resolveRange(year(2026));
 		expect(rows.map((r) => r.label).join(" ")).toBe("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec");
 	});
 
@@ -58,12 +57,6 @@ describe("year rows", () => {
 		expect(rows[0].cells[0]).toMatchObject({ day: 1, column: 4, weekday: 4 });
 		expect(rows.every((r) => r.columns === 37)).toBe(true);
 		expect(rows.every((r) => r.emptyColumns.length === 0)).toBe(true);
-	});
-
-	it("vertical: no padding cells, even date-aligned", () => {
-		const range = resolveRange(year(2026, "date", "vertical"));
-		expect(range.layout).toBe("vertical");
-		expect(range.rows[1].emptyColumns).toEqual([]);
 	});
 
 	it("never flags a month start inside a year", () => {
@@ -139,10 +132,9 @@ describe("first and last", () => {
 describe("layoutBars", () => {
 	const stack = (n: number, at: Date) => Array.from({ length: n }, (_, i) => event(String(i), at));
 
-	it("year: one row per month, lanes capped by layout", () => {
+	it("year: one row per month, lanes capped", () => {
 		const at = new Date(2026, 3, 10);
 		expect(resolveRange(year(2026)).layoutBars(stack(10, at)).placementsFor(3)).toHaveLength(MAX_WATERFALL_ROWS);
-		expect(resolveRange(year(2026, "date", "vertical")).layoutBars(stack(10, at)).placementsFor(3)).toHaveLength(MAX_WATERFALL_COLS_VERT);
 	});
 
 	it("year: clips a span begun last year to January's first day", () => {

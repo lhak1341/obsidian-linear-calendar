@@ -1,4 +1,4 @@
-import { ItemView, Menu, Notice, WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Menu, Notice, WorkspaceLeaf } from "obsidian";
 import { VIEW_TYPE_LINEAR_CALENDAR } from "../constants";
 import { CreateEventModal } from "../CreateEventModal";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
@@ -7,10 +7,10 @@ import { restoreViewState, type ViewState } from "../utils/viewState";
 
 /**
  * Public interface:
- *   getState()         — persists { year, hiddenCategories, rowHeight, layout } across reloads
+ *   getState()         — persists { year, hiddenCategories, rowHeight } across reloads
  *   setState(s, r)     — restores persisted state, then re-renders
  *
- * Re-render triggers owned here: year nav (buttons, arrow keys), Today, layout toggle, setState.
+ * Re-render triggers owned here: year nav (buttons, arrow keys), Today, setState.
  *   Item, daily-note and settings changes are CalendarRenderer's own subscriptions; the category
  *   toggle is its own too. Fonts are re-applied after every full render (afterRender), which is
  *   how a settings save reaches them.
@@ -23,8 +23,6 @@ export class LinearCalendarView extends ItemView {
 	/** Refilled in place by setState: CalendarRenderer holds this same set. */
 	private readonly hiddenCategories = new Set<string>();
 	private rowHeight = 0;
-	private layout: "horizontal" | "vertical";
-	private layoutToggleBtn!: HTMLElement;
 	private yearLabelEl!: HTMLElement;
 	private rowSlider: HTMLInputElement | null = null;
 	private calendarRenderer!: CalendarRenderer;
@@ -33,7 +31,6 @@ export class LinearCalendarView extends ItemView {
 	constructor(leaf: WorkspaceLeaf, private deps: CalendarDeps) {
 		super(leaf);
 		this.currentYear = new Date().getFullYear();
-		this.layout = window.innerWidth < 768 ? "vertical" : "horizontal";
 	}
 
 	getViewType(): string {
@@ -70,7 +67,7 @@ export class LinearCalendarView extends ItemView {
 		});
 
 		this.registerDomEvent(scrollWrapper, "wheel", (evt: WheelEvent) => {
-			if (evt.shiftKey && this.layout === "horizontal") {
+			if (evt.shiftKey) {
 				evt.preventDefault();
 				scrollWrapper.scrollLeft += evt.deltaY;
 			}
@@ -95,7 +92,6 @@ export class LinearCalendarView extends ItemView {
 			year: this.currentYear,
 			hiddenCategories: [...this.hiddenCategories],
 			rowHeight: this.rowHeight,
-			layout: this.layout,
 		};
 	}
 
@@ -105,7 +101,6 @@ export class LinearCalendarView extends ItemView {
 		this.hiddenCategories.clear();
 		for (const category of s.hiddenCategories) this.hiddenCategories.add(category);
 		this.rowHeight = s.rowHeight;
-		this.layout = s.layout;
 		if (this.calendarRenderer) this.renderCalendar();
 		await super.setState(state, result as { history: boolean });
 	}
@@ -160,30 +155,12 @@ export class LinearCalendarView extends ItemView {
 		});
 
 		this.categoriesContainer = toolbar.createDiv({ cls: "lc-categories" });
-
-		this.layoutToggleBtn = toolbar.createEl("button", {
-			cls: "lc-layout-toggle clickable-icon",
-		});
-		this.registerDomEvent(this.layoutToggleBtn, "click", () => {
-			this.layout = this.layout === "horizontal" ? "vertical" : "horizontal";
-			this.renderCalendar();
-			window.requestAnimationFrame(() => this.scrollToNow());
-		});
 	}
 
 	/** Brings every toolbar control in line with the view state; `renderCalendar` runs it first, so no state path can skip it. */
 	private syncChrome(): void {
 		this.yearLabelEl.textContent = String(this.currentYear);
 		if (this.rowSlider) this.rowSlider.value = String(this.rowHeight);
-		this.updateLayoutToggleIcon();
-	}
-
-	private updateLayoutToggleIcon(): void {
-		setIcon(this.layoutToggleBtn, this.layout === "horizontal" ? "chevrons-up-down" : "chevrons-left-right");
-		this.layoutToggleBtn.setAttribute(
-			"aria-label",
-			this.layout === "horizontal" ? "Switch to vertical layout" : "Switch to horizontal layout",
-		);
 	}
 
 	private navigateYear(delta: number): void {
@@ -205,7 +182,7 @@ export class LinearCalendarView extends ItemView {
 	/** Read by CalendarRenderer on every full render, so a settings save picks up a new align mode. */
 	private renderConfig(): RenderConfig {
 		return {
-			range: { kind: "year", year: this.currentYear, layout: this.layout, alignMode: this.deps.getSettings().alignMode },
+			range: { kind: "year", year: this.currentYear, alignMode: this.deps.getSettings().alignMode },
 			rowHeight: this.rowHeight,
 		};
 	}

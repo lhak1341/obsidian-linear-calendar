@@ -188,17 +188,12 @@ describe("layoutBars: previewMove", () => {
 });
 
 describe("gridArea", () => {
-	it("horizontal: days along columns offset by the weekday, lanes below the header", () => {
-		expect(gridArea({ row: 0, startDay: 5, endDay: 10 }, 2, 2, "horizontal"))
+	it("days along columns offset by the weekday, lanes below the header", () => {
+		expect(gridArea({ row: 0, startDay: 5, endDay: 10 }, 2, 2))
 			.toEqual({ gridColumn: "7 / span 6", gridRow: "4" });
 	});
 
-	it("vertical: days down grid rows, lanes in columns after the date column", () => {
-		expect(gridArea({ row: 0, startDay: 5, endDay: 10 }, 1, 0, "vertical"))
-			.toEqual({ gridColumn: "3", gridRow: "5 / span 6" });
-	});
-
 	it("a single day spans 1", () => {
-		expect(gridArea({ row: 0, startDay: 15, endDay: 15 }, 0, 0, "horizontal").gridColumn).toBe("15 / span 1");
+		expect(gridArea({ row: 0, startDay: 15, endDay: 15 }, 0, 0).gridColumn).toBe("15 / span 1");
 	});
 });

@@ -13,8 +13,9 @@ and the release workflow all run. Lint carries `--max-warnings=0` because most
 `obsidianmd`/`typescript-eslint` rules ship at warn severity and eslint exits 0 on warnings.
 
 `bun run test` (vitest) covers `src/utils/`; view/data layers are Obsidian-coupled and
-verified manually in `test-vault/`. `obsidian eval` itself needs `vault=lhakZettel`, placed before the subcommand (`obsidian vault=lhakZettel eval …`), though
-— `test-vault` has no CLI bridge plugin.
+verified manually in `test-vault/`. `obsidian eval` needs `vault=<name>` before the subcommand
+(`obsidian vault=test-vault eval …`) and that vault's window open, or it reports `Command "eval" not found`:
+run `open "obsidian://open?vault=test-vault"` first. `test-vault` holds no real notes, so prefer it for a check that writes.
 
 ## @lhak/style
 

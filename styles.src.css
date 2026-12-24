@@ -13,7 +13,7 @@
    Font roles: heading = --lk-font-label, body = --lk-font-interface, mono = --lk-font-code, set
    inline on the root from the font settings (applyFontRoles). Font sizes are rem at Obsidian's
    19px root (the Text size setting), so they match the old px sizes.
-   LCAL's own values keep the --lc- prefix: layout (--lc-row-min, --lc-vert-row-h) and the daily
+   LCAL's own values keep the --lc- prefix: layout (--lc-row-min) and the daily
    note colour (--lc-daily-*), all set inline from TypeScript. Event colours are the 8 contract
    hues (lhak-style-adoption 06): TypeScript sets --lc-hue to `var(--lk-<hue>)` on each bar, ghost,
    chip dot and tooltip dot, so they follow flavor and mode. */
@@ -125,24 +125,6 @@
 	background: var(--lk-text-muted);
 	border: none;
 	cursor: pointer;
-}
-
-/* ---- Layout toggle button ---- */
-.lc-layout-toggle {
-	background: transparent;
-	border: none;
-	border-radius: 4px;
-	color: var(--lk-text-muted);
-	flex-shrink: 0;
-	cursor: pointer;
-	padding: 2px 4px;
-	display: flex;
-	align-items: center;
-}
-
-.lc-layout-toggle:hover {
-	background: var(--lk-surface-hover);
-	color: var(--lk-text);
 }
 
 /* ---- Category filter chips (inline in toolbar) ---- */
@@ -347,19 +329,6 @@
 	color: var(--lk-text-on-accent) !important;
 	font-weight: 700;
 	font-size: 0.4737rem;
-}
-
-/* Vertical: rectangle on day number span */
-.lc-today-vert-cell {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	height: 14px;
-	border-radius: 2px;
-	background: var(--lk-accent);
-	color: var(--lk-text-on-accent) !important;
-	font-weight: 700;
 }
 
 /* Full-height column outline — absolute, spans entire month row */
@@ -881,141 +850,6 @@ button.lc-hue-auto:focus-visible {
 		width: 8px;
 		height: 8px;
 	}
-}
-
-/* ============================================
-   Vertical layout
-   ============================================ */
-
-.lc-vert-grid {
-	display: grid;
-	grid-template-columns: repeat(12, 1fr);
-	grid-template-rows: auto 1fr;
-	row-gap: 0;
-	column-gap: 1px;
-	width: 100%;
-}
-
-.lc-vert-month-header {
-	grid-row: 1;
-	font-size: 0.5263rem;
-	font-weight: 700;
-	text-align: center;
-	text-transform: uppercase;
-	letter-spacing: 0.2px;
-	padding: 4px 0 3px;
-	color: var(--lk-text-muted);
-	position: sticky;
-	top: 0;
-	background: var(--lk-surface);
-	z-index: 10;
-	border-bottom: 1px solid var(--lk-border);
-}
-
-/* Per-month container: left = date header, right = bars */
-.lc-vert-month-col {
-	grid-row: 2;
-	display: grid;
-	overflow: hidden;
-	row-gap: 2px;
-	column-gap: 1px;
-}
-
-/* Date/weekday cell — left column of each month container */
-.lc-vert-day-cell {
-	grid-column: 1;
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	align-items: flex-end;
-	justify-content: flex-start;
-	padding-top: 2px;
-	padding-right: 3px;
-	overflow: hidden;
-	border-right: 1px solid var(--lk-border-strong);
-}
-
-.lc-vert-day-cell .lc-day-num {
-	font-size: 0.5263rem;
-	line-height: 1;
-}
-
-.lc-vert-day-cell .lc-day-weekday {
-	font-size: 0.4211rem;
-	line-height: 1;
-}
-
-.lc-vert-day-empty {
-	opacity: 0.15;
-}
-
-.lc-vert-day-cell.lc-day-weekend {
-	background: color-mix(in srgb, var(--lk-border) 30%, transparent);
-}
-
-/* Daily note — left-edge line in vertical (overrides top-edge) */
-.lc-vert-day-cell.lc-daily-border-top::before {
-	width: 3px;
-	height: 100%;
-	top: 0;
-	left: 0;
-}
-
-/* Vertical bars — fill row span */
-.calendar-bar-vert {
-	border-radius: 2px;
-	overflow: hidden;
-	min-height: 0;
-	height: 100%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: flex-start;
-	padding: 4px 2px;
-	box-sizing: border-box;
-	pointer-events: auto;
-}
-
-.calendar-bar-vert .calendar-bar-icon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	flex-shrink: 0;
-	width: 100%;
-}
-
-.calendar-bar-vert .calendar-bar-icon svg {
-	width: 9px;
-	height: 9px;
-}
-
-.calendar-bar-vert .calendar-bar-label {
-	writing-mode: vertical-lr;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-size: 0.5263rem;
-	line-height: 1;
-	padding: 0;
-}
-
-/* Single-day vertical: icon centered */
-.calendar-bar-vert-single {
-	justify-content: center;
-}
-
-.calendar-bar-vert-single .calendar-bar-label {
-	display: none;
-}
-
-.calendar-bar-vert-single .calendar-bar-icon {
-	display: flex;
-}
-
-/* Today indicator — column accent */
-.lc-today-vert-col {
-	box-shadow: inset 0 0 0 1.5px var(--lk-accent);
-	border-radius: 2px;
 }
 
 /* ---- Create event modal ---- */

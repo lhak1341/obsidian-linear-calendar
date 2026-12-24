@@ -115,7 +115,7 @@ export class DragHandler {
 		// Update real bar in its home row
 		const homeOffset = scene.rowRefs.find((r) => r.row === homeRow)?.weekdayOffset ?? 0;
 		if (home) {
-			barEl.style.gridColumn = gridArea(home, 0, homeOffset, "horizontal").gridColumn;
+			barEl.style.gridColumn = gridArea(home, 0, homeOffset).gridColumn;
 			barEl.removeClass("lc-hidden");
 		} else {
 			barEl.addClass("lc-hidden");
@@ -128,7 +128,7 @@ export class DragHandler {
 			const rowRef = scene.rowRefs.find((r) => r.row === ghostSpan.row);
 			if (!rowRef) continue;
 
-			const { gridColumn, gridRow } = gridArea(ghostSpan, ghostSpan.lane, rowRef.weekdayOffset, "horizontal");
+			const { gridColumn, gridRow } = gridArea(ghostSpan, ghostSpan.lane, rowRef.weekdayOffset);
 
 			let ghost: HTMLElement;
 			if (gi < this.ghostPool.length) {
