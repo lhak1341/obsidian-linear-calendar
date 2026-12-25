@@ -37,10 +37,22 @@ You rarely need to open a note to manage it. Everything below happens on the tim
 - **Right-click a day to create an event.** A form asks for the title, tag, icon, start and end date and a description, then makes the note in the folder you chose, with an optional Templater template. If the day has no daily note yet, the same menu offers to create one.
 - **Right-click a bar to edit it.** *Edit event* opens the same form, filled in. The menu also opens the note, opens it in a new tab, or copies a link to it.
 - **Repeat events every year.** Switch on *Anniversary* and the event comes back on the same date each year, drawn with a dashed border. A birthday (tag `linear-calendar/birthday`) shows the age it turns on later years.
-- **Remind yourself.** *Remind me* adds a translucent ghost bar at a later date. Click it when the time comes to start a new note there.
+- **Remind yourself.** *Remind me* adds a translucent ghost bar at a later date: a week, a month, six months or a year on, or any date you pick. Click it when the time comes to start a new note there.
 - **Filter by tag.** Click a tag chip above the timeline to hide or show everything under it.
 
 ![The Create event form, filled in for a yearly birthday](docs/images/create-event.png)
+
+## On a phone or tablet
+
+A phone gets a layout of its own, because a whole year of named bars doesn't fit on one.
+
+- **A list of days** opens on today and runs to the end of next year. Longer events also run down the left as coloured stripes.
+- **The strip down the right edge** shows twelve months at a glance. Tap it or drag along it to travel.
+- **Tap a month's name** for the whole year on one screen. Slide a finger over it to read any day.
+- **Tap an event** for its details, with buttons to open or edit its note. **Tap a day** to see everything on it, create an event there, or open its daily note.
+- **Add an event** with the calendar button beside *Today*. A small bar opens on top of the keyboard: type a title, tap *Create*, and set the date, category, icon, description, reminder or yearly repeat only if you need them.
+
+A tablet shows the same year timeline as the desktop, and taps open the same panels. Events can't be dragged by touch: change the dates by editing the event.
 
 ## Features
 
@@ -67,7 +79,7 @@ On the timeline, the left and right arrow keys change the year and **T** jumps b
 ## Disclosures
 
 - **Network use:** none. The plugin makes no network requests.
-- **File access:** reads frontmatter from notes across the vault to build the timeline. It writes to a note only when you drag or resize its bar (new dates in the frontmatter, and the filename's date prefix for notes made with the Create event command) or when you use the Create event command (a new note in the folder you set).
+- **File access:** reads frontmatter from notes across the vault to build the timeline. It writes to a note only when you drag or resize its bar (new dates in the frontmatter, and the filename's date prefix for notes made with the Create event command), save it in the edit form (its frontmatter), or turn a reminder into a new note (the reminder is cleared from the old one). It makes a new note when you create an event, turn a reminder into one, or create a daily note.
 - **Accounts, telemetry, ads and third-party services:** none.
 - **Optional integration:** if the Templater plugin is installed and you set a template, new event notes are rendered through it.
 
@@ -78,7 +90,7 @@ Not on the community plugin store. Either:
 - **Manual:** download `main.js`, `styles.css`, and `manifest.json` from a [release](https://github.com/lhak1341/obsidian-linear-calendar/releases) into `<vault>/.obsidian/plugins/lhak-linear-calendar/`, then enable it in Obsidian's Community Plugins settings.
 - **BRAT:** add this repo to [Obsidian42 - BRAT](https://github.com/TfTHacker/obsidian42-brat) as a beta plugin.
 
-Desktop only.
+Requires Obsidian 1.13.0 or later, on desktop or mobile. The phone layout has been tried on an iPhone, not yet on Android.
 
 ## Development
 
