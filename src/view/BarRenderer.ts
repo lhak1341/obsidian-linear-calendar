@@ -1,8 +1,9 @@
-import { type App, Menu, setIcon } from "obsidian";
+import { type App, Menu } from "obsidian";
 import type { CalendarItem, TagHue } from "../types";
 import type { CalendarInteractions } from "./calendarInteractions";
-import { resolveLucideIconId } from "../lucide-icons";
-import { HUE_ORDER, hueColour } from "../constants";
+import { drawItemIcon } from "./itemIcon";
+import { hueColour } from "../constants";
+import { hueOfCategory } from "../utils/colorUtils";
 import type { RowRef } from "./GridRenderer";
 import { gridArea, isOneDay, type BarLayout, type RowSegment } from "../utils/barLayout";
 import { categoryOf } from "../utils/category";
@@ -22,6 +23,8 @@ export class BarRenderer {
 	constructor(
 		private app: App,
 		private interactions: CalendarInteractions,
+		/** On a touch device: a tap on any bar, in place of its click, menu and drag. */
+		private onItemTap?: (item: CalendarItem) => void,
 	) {
 		this.dragHandler = new DragHandler(interactions.onDropCommit);
 	}
@@ -34,7 +37,7 @@ export class BarRenderer {
 		rowRefs: RowRef[],
 		layout: BarLayout,
 		tagColorMap: Map<string, TagHue>,
-		tagIconMap: Map<string, string>,
+		iconMap: Record<string, string>,
 	): void {
 		this.dragHandler.cleanup();
 		const dragScene = { rowRefs, layout };
@@ -42,7 +45,15 @@ export class BarRenderer {
 		for (const rowRef of rowRefs) {
 			for (const { segment, lane } of layout.placementsFor(rowRef.row)) {
 				const barEl = this.createBarEl(rowRef, segment, lane);
-				this.decorateBar(barEl, segment, tagColorMap, tagIconMap);
+				this.decorateBar(barEl, segment, tagColorMap, iconMap);
+
+				const { onItemTap } = this;
+				if (onItemTap) {
+					barEl.addEventListener("click", () => onItemTap(segment.item));
+					// Obsidian turns a long press into a contextmenu; a touch device has no bar menu.
+					barEl.addEventListener("contextmenu", (evt) => evt.preventDefault());
+					continue;
+				}
 
 				barEl.addEventListener("click", (evt) => {
 					if (barEl.dataset.justDragged) return;
@@ -82,15 +93,14 @@ export class BarRenderer {
 		barEl: HTMLElement,
 		segment: RowSegment,
 		tagColorMap: Map<string, TagHue>,
-		tagIconMap: Map<string, string>,
+		iconMap: Record<string, string>,
 	): void {
 		const tag = categoryOf(segment.item);
-		const iconId = resolveLucideIconId(segment.item.icon, tagIconMap.get(tag));
-		if (iconId) setIcon(barEl.createSpan({ cls: "calendar-bar-icon" }), iconId);
+		drawItemIcon(barEl, segment.item, iconMap, "calendar-bar-icon");
 		barEl.createSpan({ cls: "calendar-bar-label", text: segment.item.title });
 
 		// The fill and its contrasting text come from --lc-hue in CSS, so they follow flavor and mode.
-		const hue = tagColorMap.get(tag) ?? HUE_ORDER[0];
+		const hue = hueOfCategory(tagColorMap, tag);
 		barEl.style.setProperty("--lc-hue", hueColour(hue));
 
 		if (segment.item.kind === "recurrence") barEl.addClass("calendar-bar-anniversary");

@@ -9,6 +9,8 @@ import {
 	daysInMonth,
 	formatDateRange,
 	formatDayLabel,
+	formatEndLabel,
+	formatMonthLabel,
 	formatISODate,
 	monthsBetween,
 	parseDateString,
@@ -240,5 +242,18 @@ describe("formatDayLabel", () => {
 	it("names the weekday, day and month", () => {
 		expect(formatDayLabel(day("2026-03-12"))).toBe("Thu 12 Mar");
 		expect(formatDayLabel(day("2026-11-01"))).toBe("Sun 1 Nov");
+	});
+});
+
+describe("formatEndLabel", () => {
+	it("adds the year only to an end far enough off to be mistaken for this year's", () => {
+		expect(formatEndLabel(day("2027-01-03"), day("2026-12-25"))).toBe("Sun 3 Jan");
+		expect(formatEndLabel(day("2029-12-30"), day("2026-12-30"))).toBe("Sun 30 Dec 2029");
+	});
+});
+
+describe("formatMonthLabel", () => {
+	it("names the month and year", () => {
+		expect(formatMonthLabel(day("2027-01-31"))).toBe("Jan 2027");
 	});
 });

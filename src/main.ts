@@ -1,7 +1,8 @@
-import { Plugin, WorkspaceLeaf } from "obsidian";
+import { Platform, Plugin, WorkspaceLeaf } from "obsidian";
 import type { CalendarItem, PluginSettings, TagHue } from "./types";
 import { DEFAULT_SETTINGS, VIEW_TYPE_LINEAR_CALENDAR } from "./constants";
 import { LinearCalendarView } from "./view/LinearCalendarView";
+import { PhoneCalendarView } from "./view/PhoneCalendarView";
 import { LinearCalendarSettingTab } from "./settings";
 import { FrontmatterScanner } from "./data/FrontmatterScanner";
 import type { DataSource } from "./data/DataSource";
@@ -32,7 +33,9 @@ export default class LinearCalendarPlugin extends Plugin {
 		this.dailyNotes = new DailyNotes(this.app, this);
 
 		this.registerView(VIEW_TYPE_LINEAR_CALENDAR, (leaf: WorkspaceLeaf) => {
-			return new LinearCalendarView(leaf, this.calendarDeps());
+			// Phones only: a tablet has the room for the year, and gets its tap panels from CalendarRenderer.
+			const View = Platform.isPhone ? PhoneCalendarView : LinearCalendarView;
+			return new View(leaf, this.calendarDeps());
 		});
 
 		this.addCommand({

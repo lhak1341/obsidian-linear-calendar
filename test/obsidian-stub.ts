@@ -103,6 +103,9 @@ export function setIcon(el: HTMLElement, id: string): void {
 	if (getIcon(id)) el.createSpan({ cls: "svg-icon", attr: { "data-icon": id } });
 }
 
+/** The device a test pretends to be; a test that changes it resets it. */
+export const Platform = { isMobile: false, isPhone: false, isTablet: false };
+
 export class MenuItem {
 	title = "";
 	setTitle(title: string): this { this.title = title; return this; }
@@ -135,17 +138,17 @@ export class ItemView {
 
 /** Open means its content is in the document. */
 export class Modal {
-	titleEl = createDiv();
-	contentEl = createDiv();
+	modalEl = createDiv();
+	titleEl = this.modalEl.createDiv();
+	contentEl = this.modalEl.createDiv();
 	constructor(public app: unknown) {}
 	setTitle(title: string): this { this.titleEl.setText(title); return this; }
 	open(): void {
-		document.body.append(this.titleEl, this.contentEl);
+		document.body.append(this.modalEl);
 		this.onOpen();
 	}
 	close(): void {
-		this.titleEl.remove();
-		this.contentEl.remove();
+		this.modalEl.remove();
 		this.onClose();
 	}
 	onOpen(): void {}

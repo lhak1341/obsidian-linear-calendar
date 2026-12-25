@@ -1,7 +1,9 @@
-import type { App } from "obsidian";
+import { Notice, type App } from "obsidian";
 import type { CalendarItem, DropCommitFn, PluginSettings } from "../types";
+import type { DailyNotes } from "../DailyNotes";
 import type { EventNotes } from "../EventNotes";
 import { CreateEventModal } from "../CreateEventModal";
+import type { CalendarDay } from "../utils/calendarDay";
 import { eventNoteConfig, isEventNotePath } from "../utils/eventNotePath";
 
 export interface CalendarInteractionDeps {
@@ -22,7 +24,7 @@ export interface CalendarInteractions {
 
 /**
  * The note-mutating callbacks of every calendar: write a drag's dates, promote a reminder ghost,
- * edit an event (and whether a note can be edited). `CalendarRenderer` builds them from its deps;
+ * edit an event (and whether a note can be edited). `CalendarRenderer` and `TapPanels` build them from their deps;
  * no host wires them. None repaints: the scanner's `onChange` brings each write to the calendar.
  */
 export function createInteractions({ app, eventNotes, getSettings }: CalendarInteractionDeps): CalendarInteractions {
@@ -34,4 +36,15 @@ export function createInteractions({ app, eventNotes, getSettings }: CalendarInt
 		onEditNote: (filePath) => new CreateEventModal(app, eventNotes, getSettings(), undefined, filePath).open(),
 		canEditNote: (filePath) => isEventNotePath(filePath, eventNoteConfig(getSettings())),
 	};
+}
+
+/** Creates `day`'s daily note and opens it; a failure is logged and shown as a Notice. */
+export async function createDailyNote(app: App, dailyNotes: DailyNotes, day: CalendarDay): Promise<void> {
+	try {
+		const file = await dailyNotes.create(day);
+		await app.workspace.openLinkText(file.path, "", false);
+	} catch (err) {
+		console.error("[linear-calendar] create daily note failed:", err);
+		new Notice("Failed to create daily note.");
+	}
 }

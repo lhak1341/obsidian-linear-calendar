@@ -121,6 +121,17 @@ export function formatDayLabel(day: CalendarDay): string {
 	return `${WEEKDAY_NAMES[weekday]} ${dayOfMonth} ${MONTH_NAMES[month]}`;
 }
 
+/** Where a run seen on `from` ends: `formatDayLabel`, plus the year when the end is 300 days off or more and could be read as this year's. */
+export function formatEndLabel(end: CalendarDay, from: CalendarDay): string {
+	return end - from < 300 ? formatDayLabel(end) : `${formatDayLabel(end)} ${yearOf(end)}`;
+}
+
+/** The day's month and year, e.g. "Mar 2026". */
+export function formatMonthLabel(day: CalendarDay): string {
+	const { year, month } = dayParts(day);
+	return `${MONTH_NAMES[month]} ${year}`;
+}
+
 export function formatDateRange(start: CalendarDay, end: CalendarDay): string {
 	return start === end ? formatISODate(start) : `${formatISODate(start)} → ${formatISODate(end)}`;
 }

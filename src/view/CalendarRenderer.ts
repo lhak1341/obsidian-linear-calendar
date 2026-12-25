@@ -1,18 +1,19 @@
-import type { App } from "obsidian";
-import type { PluginSettings } from "../types";
+import { Platform, type App } from "obsidian";
+import type { SettingsChanges } from "../SettingsChanges";
+import type { PluginSettings, TagHue } from "../types";
 import type { DataSource } from "../data/DataSource";
 import type { DailyNotes } from "../DailyNotes";
 import type { EventNotes } from "../EventNotes";
-import type { SettingsChanges } from "../SettingsChanges";
 import type { CalendarDay } from "../utils/calendarDay";
-import { buildTagColorMap } from "../utils/colorUtils";
-import { toggleCategory, visibleItems } from "../utils/category";
+import { buildTagColorMap, hueOfCategory } from "../utils/colorUtils";
+import { categoryOf, toggleCategory, visibleItems } from "../utils/category";
 import { resolveRange, type ResolvedRange, type ViewRange } from "../utils/viewRange";
 import { GridRenderer } from "./GridRenderer";
 import type { RowRef } from "./GridRenderer";
 import { BarRenderer } from "./BarRenderer";
 import { createInteractions, type CalendarInteractions } from "./calendarInteractions";
 import { subscribeRepaints } from "./calendarRepaints";
+import { TapPanels } from "./TapPanels";
 import { NowIndicator } from "./NowIndicator";
 import { Tooltip } from "./Tooltip";
 import { CategoryChips } from "./CategoryChips";
@@ -66,6 +67,9 @@ export class CalendarRenderer {
 	private nowIndicator: NowIndicator;
 	private tooltip: Tooltip;
 	private categoryChips: CategoryChips | null;
+	/** A touch device's taps open these; null with a mouse. */
+	private panels: TapPanels | null;
+	private tagColorMap = new Map<string, TagHue>();
 	private current: ResolvedRange | null = null;
 	private app: App;
 	private source: DataSource;
@@ -90,7 +94,14 @@ export class CalendarRenderer {
 		};
 		const { container, categoriesEl } = host;
 		this.gridRenderer = new GridRenderer(container);
-		this.barRenderer = new BarRenderer(deps.app, this.callbacks);
+		const panels = Platform.isMobile
+			? new TapPanels(deps, {
+				hiddenCategories: host.hiddenCategories,
+				hueOf: (item) => hueOfCategory(this.tagColorMap, categoryOf(item)),
+			})
+			: null;
+		this.panels = panels;
+		this.barRenderer = new BarRenderer(deps.app, this.callbacks, panels ? (item) => panels.openItem(item) : undefined);
 		this.nowIndicator = new NowIndicator();
 		// Anchor tooltip to container's parent to avoid overflow-x clipping
 		this.tooltip = new Tooltip(container.parentElement ?? container);
@@ -112,6 +123,7 @@ export class CalendarRenderer {
 		const range = resolveRange(config.range);
 		this.current = range;
 		const { dailyNoteColor, dailyNoteStyle, japaneseWeekdayLabels } = this.getSettings();
+		const { panels } = this;
 		// The hovered cell or bar is about to be replaced, so no mouseleave will come from it.
 		this.tooltip.hide();
 
@@ -119,6 +131,7 @@ export class CalendarRenderer {
 			range,
 			dailyNoteAt: (day) => this.dailyNotes.get(day), dailyNoteColor, dailyNoteStyle, japaneseWeekdayLabels,
 			callbacks: {
+				onDayTap: panels ? (day) => panels.openDay(day) : undefined,
 				onDayClick: (day) => {
 					const file = this.dailyNotes.get(day);
 					if (file) void this.app.workspace.openLinkText(file.path, "", false);
@@ -134,10 +147,13 @@ export class CalendarRenderer {
 
 		this.nowIndicator.render(rowRefs, range);
 
-		this.tooltip.attach(this.gridRenderer.getContainer(), {
-			bar: (el) => this.barRenderer.getBarInfo(el),
-			day: (el) => this.gridRenderer.dayAt(el),
-		});
+		// A tap also fires mouseenter, so a tooltip would open under the panel.
+		if (!panels) {
+			this.tooltip.attach(this.gridRenderer.getContainer(), {
+				bar: (el) => this.barRenderer.getBarInfo(el),
+				day: (el) => this.gridRenderer.dayAt(el),
+			});
+		}
 
 		this.host.afterRender?.();
 	}
@@ -164,11 +180,11 @@ export class CalendarRenderer {
 
 		const allItems = this.source.items(range.first, range.last);
 		const tagColorMap = buildTagColorMap(allItems, colorMap);
+		this.tagColorMap = tagColorMap;
 		this.categoryChips?.update(allItems, tagColorMap, hiddenCategories);
 
 		const barLayout = range.layoutBars(visibleItems(allItems, hiddenCategories));
-		const tagIconMap = new Map(Object.entries(iconMap));
-		this.barRenderer.render(rowRefs, barLayout, tagColorMap, tagIconMap);
+		this.barRenderer.render(rowRefs, barLayout, tagColorMap, iconMap);
 	}
 
 	/**

@@ -7,3 +7,5 @@ Sharing the note-mutating callbacks (drag-commit, reminder promotion, edit) betw
 ## Addendum: subscriptions, category filter and interactions move into CalendarRenderer
 
 `CalendarRenderer` now subscribes to items, daily notes and settings itself (`subscribeRepaints`, `view/calendarRepaints.ts`), owns the category toggle, and calls `createInteractions` from the shared `CalendarDeps`. A host supplies a `CalendarHost`: its container, a `config()` getter read on every full render, its `hiddenCategories` set, an `afterRender` hook and its own day callbacks. This is callback wiring in this ADR's sense: each host still constructs its own `CalendarRenderer` and keeps its own resize policy, so the decision above stands.
+
+The phone's `DayList` is a third sibling. It takes the same `CalendarDeps` and `subscribeRepaints` but no `CalendarRenderer`: its lines grow with their items, where the grid places bars on fixed tracks.

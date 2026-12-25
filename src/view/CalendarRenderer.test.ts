@@ -1,15 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TFile, type App, type WorkspaceLeaf } from "obsidian";
+import type { WorkspaceLeaf } from "obsidian";
 import { Menu } from "../../test/obsidian-stub";
 import { day } from "../../test/day";
-import { fakeEventNotes } from "../../test/fakeEventNotes";
-import type { DailyNotes } from "../DailyNotes";
-import { SettingsChanges } from "../SettingsChanges";
-import { settingsFromSaved } from "../savedSettings";
+import { all, item, mouse, setup, the } from "../../test/calendarWorld";
 import type { CalendarItem } from "../types";
-import { formatISODate, type CalendarDay } from "../utils/calendarDay";
-import { CalendarRenderer, type CalendarDeps } from "./CalendarRenderer";
+import { CalendarRenderer } from "./CalendarRenderer";
 import { LinearCalendarView } from "./LinearCalendarView";
 import { RollingStrip } from "./RollingStrip";
 
@@ -18,45 +14,6 @@ import { RollingStrip } from "./RollingStrip";
  * event notes. Pins what opens, writes or hides the wrong thing when it breaks, never class names,
  * colours or positions; the selectors below only find things.
  */
-
-function item(title: string, start: string, end = start, extra: { kind?: "event" | "reminder"; tags?: string[]; filePath?: string } = {}): CalendarItem {
-	return { kind: "event", title, filePath: `Events/${title}.md`, dateStart: day(start), dateEnd: day(end), ...extra };
-}
-
-/** A thing the calendar subscribes to, with its trigger. */
-function changeSource() {
-	const subscribers = new Set<() => void>();
-	return {
-		onChange: (cb: () => void) => {
-			subscribers.add(cb);
-			return () => { subscribers.delete(cb); };
-		},
-		fire: () => { for (const cb of [...subscribers]) cb(); },
-	};
-}
-
-function setup(items: CalendarItem[], dailyNotes: Record<string, string> = {}) {
-	const vault = { items, dailyNotes };
-	const itemChanges = changeSource();
-	const dailyChanges = changeSource();
-	const settingsChanges = new SettingsChanges();
-	const settings = settingsFromSaved({ newEventFolder: "Events" });
-	const openLinkText = vi.fn(async (_path: string, _source: string, _newTab: boolean) => {});
-	const eventNotes = fakeEventNotes();
-	const dailyNoteAt = (at: CalendarDay) => {
-		const path = vault.dailyNotes[formatISODate(at)];
-		return path ? Object.assign(new TFile(), { path }) : undefined;
-	};
-	const deps: CalendarDeps = {
-		app: { workspace: { openLinkText } } as unknown as App,
-		source: { items: () => vault.items, onChange: itemChanges.onChange },
-		dailyNotes: { get: dailyNoteAt, onChange: dailyChanges.onChange } as unknown as DailyNotes,
-		eventNotes,
-		getSettings: () => settings,
-		settingsChanges,
-	};
-	return { vault, deps, settings, openLinkText, eventNotes, itemChanges, dailyChanges, settingsChanges };
-}
 
 let close: (() => void)[] = [];
 
@@ -84,11 +41,6 @@ async function openView(items: CalendarItem[], dailyNotes?: Record<string, strin
 	return world;
 }
 
-const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
-const the = (what: string, found: HTMLElement | undefined): HTMLElement => {
-	if (!found) throw new Error(`not on the calendar: ${what}`);
-	return found;
-};
 const barTitles = () => all(".calendar-bar").map((el) => el.textContent);
 const bar = (title: string) => the(title, all(".calendar-bar").find((el) => el.textContent === title));
 const dayCell = (iso: string) => {
@@ -98,9 +50,6 @@ const dayCell = (iso: string) => {
 };
 const chip = (name: string) => the(name, all(".lc-category-chip").find((el) => el.querySelector(".lc-category-name")?.textContent === name));
 const chipCount = (name: string) => chip(name).querySelector(".lc-category-count")?.textContent;
-
-const mouse = (target: EventTarget, type: string, init: MouseEventInit = {}) =>
-	target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init }));
 
 /** A press at x = 100 released `dx` px away, then the `click` a browser sends after it. */
 function pressAndRelease(el: HTMLElement, dx: number): void {

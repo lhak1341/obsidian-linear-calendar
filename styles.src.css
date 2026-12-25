@@ -1075,3 +1075,337 @@ button.lc-hue-auto:focus-visible {
 	width: 100% !important;
 	box-sizing: border-box;
 }
+
+/* ============================================
+   The phone calendar (PhoneCalendarView): a top row over the day list
+   Buttons are matched as `button.` under a parent class, to outrank Obsidian's own button rules.
+   ============================================ */
+
+.workspace-leaf-content .view-content.lc-phone {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	overflow: hidden;
+	background: var(--lk-surface);
+	color: var(--lk-text);
+	font-family: var(--lk-font-label);
+}
+
+.lc-phone-top {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 8px 4px 12px;
+	border-bottom: 1px solid var(--lk-border);
+}
+
+.lc-phone-top button.lc-phone-today {
+	height: 34px;
+	padding: 0 14px;
+	border: 1px solid var(--lk-border-strong);
+	border-radius: 8px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--lk-text);
+	font-size: 0.9375rem;
+}
+
+.lc-phone-top button.lc-phone-btn {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	color: var(--lk-text-muted);
+}
+
+.lc-phone-top button.lc-phone-btn svg {
+	width: 21px;
+	height: 21px;
+}
+
+.lc-phone-top button.lc-phone-filter {
+	margin-left: auto;
+}
+
+/* Something is hidden: the button takes the accent and a dot. */
+.lc-phone-top button.lc-phone-filtering {
+	color: var(--lk-accent);
+}
+
+.lc-phone-filtering::after {
+	content: "";
+	position: absolute;
+	top: 8px;
+	right: 7px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--lk-accent);
+}
+
+/* ---- The day list ---- */
+.lc-list {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+	/* The last days scroll clear of Obsidian's floating navigation bar. */
+	padding-bottom: calc(var(--view-bottom-spacing, 0px) + 16px);
+}
+
+.lc-list-month-label {
+	position: sticky;
+	top: 0;
+	z-index: 6;
+	padding: 5px 14px;
+	background: var(--lk-surface-chrome);
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.lc-list-day {
+	position: relative;
+	display: flex;
+	min-height: 40px;
+	border-bottom: 1px solid var(--lk-border);
+	cursor: pointer;
+}
+
+.lc-list-weekend {
+	background: color-mix(in srgb, var(--lk-border) 30%, transparent);
+}
+
+.lc-list-date {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: baseline;
+	gap: 5px;
+	box-sizing: border-box;
+	width: 60px;
+	margin-right: 6px;
+	padding: 9px 0 0 8px;
+	user-select: none;
+}
+
+.lc-list-num {
+	box-sizing: border-box;
+	min-width: 26px;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	text-align: center;
+}
+
+.lc-list-weekday {
+	color: var(--lk-text-faint);
+	font-size: 0.75rem;
+}
+
+.lc-list-today .lc-list-num {
+	border-radius: 10px;
+	background: var(--lk-accent);
+	color: var(--lk-text-on-accent);
+}
+
+/* Long items run down the left, one 11px lane each. --lc-lanes is set on the month, --lc-lane on the stripe. */
+.lc-list-stripes {
+	position: relative;
+	flex: none;
+	width: calc(var(--lc-lanes, 0) * 11px);
+}
+
+.lc-list-stripe {
+	position: absolute;
+	top: 0;
+	bottom: -1px;
+	left: calc(var(--lc-lane) * 11px);
+	z-index: 1;
+	width: 8px;
+	background: var(--lc-hue);
+}
+
+.lc-list-stripe-start {
+	top: 7px;
+	border-radius: 4px 4px 0 0;
+}
+
+.lc-list-stripe-end {
+	bottom: 7px;
+	border-radius: 0 0 4px 4px;
+}
+
+.lc-list-items {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	min-width: 0;
+	padding: 5px 10px 5px 4px;
+}
+
+.lc-list button.lc-list-item {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 7px;
+	max-width: 100%;
+	height: auto;
+	min-height: 30px;
+	padding: 0 9px;
+	border: none;
+	border-radius: 6px;
+	background: var(--lc-hue);
+	box-shadow: none;
+	color: var(--lk-text);
+	color: oklch(from var(--lc-hue) clamp(0, (0.73 - l) * 1000, 1) 0 0);
+	font-size: 0.9375rem;
+	font-weight: 500;
+}
+
+.lc-list button.lc-list-ongoing {
+	padding: 0;
+	background: transparent;
+	color: var(--lk-text);
+}
+
+.lc-item-title {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.lc-list-item-icon {
+	display: inline-flex;
+	flex: none;
+}
+
+.lc-list-item-icon svg {
+	width: 16px;
+	height: 16px;
+}
+
+.lc-list-ongoing .lc-list-item-icon {
+	color: var(--lc-hue);
+}
+
+.lc-list-item-end {
+	flex: none;
+	font-size: 0.8125rem;
+	font-weight: 400;
+	opacity: 0.85;
+}
+
+.lc-list button.lc-list-recurrence:not(.lc-list-ongoing) {
+	outline: 1.5px dashed currentColor;
+	outline-offset: -2px;
+}
+
+.lc-list .lc-list-reminder {
+	opacity: 0.5;
+}
+
+/* ---- Tap panels: details, day and filter, on any touch device ---- */
+.lc-panel .lc-panel-meta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--lk-text-muted);
+}
+
+.lc-panel-description {
+	margin-top: 10px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.lc-panel-empty {
+	padding: 8px 0;
+	color: var(--lk-text-muted);
+}
+
+.lc-panel-swatch {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 7px;
+	background: var(--lc-hue);
+	color: var(--lk-text);
+	color: oklch(from var(--lc-hue) clamp(0, (0.73 - l) * 1000, 1) 0 0);
+}
+
+.lc-panel-swatch-icon,
+.lc-panel-action-icon,
+.lc-panel-eye {
+	display: inline-flex;
+	flex: none;
+}
+
+.lc-panel-swatch svg,
+.lc-panel-action svg,
+.lc-panel-eye svg {
+	width: 18px;
+	height: 18px;
+}
+
+.lc-panel button.lc-panel-row {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	min-height: 46px;
+	padding: 0;
+	border: none;
+	border-bottom: 1px solid var(--lk-border);
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--lk-text);
+	font-size: 0.9375rem;
+}
+
+.lc-panel button.lc-panel-row-off {
+	opacity: 0.45;
+}
+
+.lc-panel-dot {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--lc-hue);
+}
+
+.lc-panel-note {
+	flex: none;
+	margin-left: auto;
+	color: var(--lk-text-muted);
+	font-size: 0.8125rem;
+}
+
+.lc-panel button.lc-panel-action {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	height: 46px;
+	margin-top: 10px;
+	border: 1px solid var(--lk-border-strong);
+	border-radius: 10px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--lk-text);
+	font-size: 0.9375rem;
+}

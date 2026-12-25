@@ -4,7 +4,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## View tests
 
-- They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the settings tab's in `settings.test.ts`.
+- They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`; the phone and tablet, through their views in `PhoneCalendarView.test.ts`, which sets the stub's `Platform`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the settings tab's in `settings.test.ts`.
 - Pin what opens, writes or hides the wrong thing when it breaks, for new UI too. Not class names, colours, tooltip position or whole-DOM snapshots; find a form field by its label.
 - Write a day as `day("2026-03-01")` (`test/day.ts`), never `new Date(…)` or arithmetic on what `day()` returns, so a change of day type changes one helper. The fake clock is an instant, not a day: set it with `new Date("2026-06-15T12:00:00")`.
 - happy-dom lays nothing out: every width is 0, so a drag test supplies the grid's `clientWidth`. A missing DOM helper goes in `test/obsidian-dom.ts`, a missing Obsidian class in `test/obsidian-stub.ts`.
@@ -50,6 +50,15 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 - Rules for dashboard embeds only go under `.lc-embedded`, the class `RollingStrip` adds to
   the host's container (and removes on `destroy`). The host styles only its own wrappers.
 
+## Touch devices: a day list on phones, tap panels everywhere
+
+- `main.ts` registers `PhoneCalendarView` instead of `LinearCalendarView` when `Platform.isPhone`, under the same view type; it carries the saved `year` and `rowHeight` through untouched. It hosts a `DayList`, which is `CalendarRenderer`'s counterpart, not a mode of it: its lines grow with their items, so any change redraws the whole list and holds the line at the top in place: the first one below the pinned month label, never the container's own top, where the line above is still behind the label. Past midnight the list follows today only if today was that line.
+- A tablet gets the desktop layout. `CalendarRenderer` makes `TapPanels` when `Platform.isMobile` and passes them to `GridRenderer` (`onDayTap`) and `BarRenderer` (`onItemTap`), where a tap replaces every other gesture: no drag, menu, double-click or tooltip. Obsidian sends a long press as `contextmenu`, so that is swallowed.
+- `TapPanels` takes hues from the calendar that opens it (`hueOf`): automatic hues depend on every item the calendar covers, so a map built from one day's items would colour them differently.
+- A panel is an Obsidian `Modal` outside the view's root, so its content carries `lk-root` for the hues.
+- A tab opened in the background has no size and cannot scroll, so `DayList` remembers that today is pending and `onResize` finishes it.
+- `styles.src.css` has rules for `.calendar-bar`, `.lc-day-num` and `.lc-category-name` under narrow `@media`/`@container` queries; the phone's elements use their own `lc-list-*`, `lc-phone-*` and `lc-panel-*` classes so none of those reach them.
+
 ## Repaints: CalendarRenderer keeps itself fresh
 
 - `CalendarRenderer` subscribes to items, daily notes and settings in its constructor and unsubscribes in `cleanup()`. `subscribeRepaints` (`calendarRepaints.ts`, tested) maps each to a scope: an item change repaints bars and chips only (day cells never read items), a daily-note change or settings save rebuilds fully. A host never subscribes.
@@ -57,7 +66,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## Category toggle re-render scope
 
-- `CalendarRenderer` owns the toggle: it flips the host's `hiddenCategories` set in place and repaints bars only, in both hosts. `populateDayCell()` never receives `hiddenCategories`, so the day cell DOM is invariant under category filter changes; only bars and chips need rebuilding. The view's `setState` refills that same set in place, never replaces it.
+- `CalendarRenderer` owns the toggle: it flips the host's `hiddenCategories` set in place and repaints bars only, in both hosts. (On a phone `DayList.toggle` does the flip and redraws the list.) `populateDayCell()` never receives `hiddenCategories`, so the day cell DOM is invariant under category filter changes; only bars and chips need rebuilding. The view's `setState` refills that same set in place, never replaces it.
 - `CategoryChips`'s `lastSig` guards chip DOM rebuilds — include ALL visual chip properties (color, icon, etc.) in the sig or a change to that property will be silently skipped on re-render
 ## Tracking a CSS grid column with a positioned overlay
 
@@ -87,8 +96,8 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## Note-mutating callbacks
 
-`onDropCommit`/`onReminderClick`/`onEditNote`/`canEditNote` come from `createInteractions()` (`calendarInteractions.ts`), which `CalendarRenderer` calls itself from its `CalendarDeps`; no host wires them. `BarRenderer` takes the whole `CalendarInteractions`; only `onDayDblClick`/`onDayContextMenu` are optional host extras (`CalendarHost`). None of them repaints on completion: the scanner's `onChange` brings every write to the calendar. `onReminderClick` resolves the promotion's result so `BarRenderer` can unmark a ghost whose promotion failed (see "Promoting a reminder twice" in `data/CLAUDE.md`). Add a new one there, not inline in a host; construction and resize policy stay per-host (ADR-0001).
+`onDropCommit`/`onReminderClick`/`onEditNote`/`canEditNote` come from `createInteractions()` (`calendarInteractions.ts`), which `CalendarRenderer` and `TapPanels` each call from their `CalendarDeps`; no host wires them. `BarRenderer` takes the whole `CalendarInteractions`; only `onDayDblClick`/`onDayContextMenu` are optional host extras (`CalendarHost`). None of them repaints on completion: the scanner's `onChange` brings every write to the calendar. `onReminderClick` resolves the promotion's result so `BarRenderer` can unmark a ghost whose promotion failed (see "Promoting a reminder twice" in `data/CLAUDE.md`). Add a new one there, not inline in a host; construction and resize policy stay per-host (ADR-0001).
 
 ## Day windows
 
-`RenderConfig.range` is a `ViewRange` (`utils/viewRange.ts`, tested): a year or a day window. `resolveRange` is the one place that knows the difference. Renderers read what it answers: `rows` (each row's label, column count, weekday offset, cells and date-aligned padding columns: `GridRenderer` draws them), `first`/`last` (the days `CalendarRenderer` asks `DataSource.items` for; feeds bars and chip counts), `layoutBars` and `locate(date)` (row + 0-based column, or null: `NowIndicator` marks today with it, so it never asks which kind of range it has). A window's single row has 1-based window columns as `DaySpan` days, so `gridArea`, `BarRenderer` and `DragHandler` work unchanged and a drag has no ghosts. The data source answers any day span with each item's own span, so a window across New Year is one request: no per-year merge, no dedup. A new kind of range (a month, a week) is a third variant of `ViewRange`, not a branch in a renderer.
+`RenderConfig.range` is a `ViewRange` (`utils/viewRange.ts`, tested): a year, a day window or a day list. `resolveRange` is the one place that knows the difference. Renderers read what it answers: `rows` (each row's label, column count, weekday offset, cells and date-aligned padding columns: `GridRenderer` draws them), `first`/`last` (the days `CalendarRenderer` asks `DataSource.items` for; feeds bars and chip counts), `layoutBars` and `locate(date)` (row + 0-based column, or null: `NowIndicator` marks today with it, so it never asks which kind of range it has). A window's single row has 1-based window columns as `DaySpan` days, so `gridArea`, `BarRenderer` and `DragHandler` work unchanged and a drag has no ghosts. The data source answers any day span with each item's own span, so a window across New Year is one request: no per-year merge, no dedup. A day list has one single-cell row per day, and its `layoutBars` gives stripes: only items longer than a day, each in one lane over all its rows. A new kind of range (a month, a week) is another variant of `ViewRange`, not a branch in a renderer.

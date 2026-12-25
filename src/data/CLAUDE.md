@@ -6,10 +6,10 @@ Dual-prefix tag gating (`frontmatter.tags` vs `cache.tags[].tag`) — see `utils
 
 ## Change detection (DataSource.onChange)
 
-- `FrontmatterScanner` owns it: it registers its own `metadataCache` "changed" and vault `delete`/`rename` listeners (via the `Component` passed to its constructor) and tells subscribers through `onChange(cb)`, debounced 300ms, no arguments. `CalendarRenderer` subscribes (not its hosts) and repaints bars by calling `items` again. It is the only path by which a write reaches the calendar: no `EventNotes` caller repaints on completion.
+- `FrontmatterScanner` owns it: it registers its own `metadataCache` "changed" and vault `delete`/`rename` listeners (via the `Component` passed to its constructor) and tells subscribers through `onChange(cb)`, debounced 300ms, no arguments. `CalendarRenderer` subscribes (not its hosts) and repaints bars by calling `items` again; so does the phone's `DayList`, which redraws whole. It is the only path by which a write reaches the calendar: no `EventNotes` caller repaints on completion.
 - It emits only for calendar notes: a "changed" file that is a known entry (so a note losing its gate tag still counts) or carries the gate tag now, and a delete or rename of a known entry. Vault `create` is not listened to — a new calendar note triggers "changed" once indexed.
 - The "changed" callback signature is `(file: TFile, data, oldData)` — always capture the `TFile` arg; `() => handler()` silently discards it and defeats file-level filtering.
-- Daily-note changes are not item change: `DailyNotes` (`src/DailyNotes.ts`) has its own `onChange`, which `CalendarRenderer` subscribes to as well (a full rebuild).
+- Daily-note changes are not item change: `DailyNotes` (`src/DailyNotes.ts`) has its own `onChange`, which `CalendarRenderer` and `DayList` subscribe to as well (a full rebuild).
 
 ## Category = tags[0]
 
@@ -25,7 +25,7 @@ Every `EventNotes` verb (`EventNotes.ts`) handles this itself: after its write i
 
 ## Promoting a reminder twice
 
-A click on a reminder ghost promotes (`BarRenderer`), so a double-click asks twice. `promoteReminder` returns the running promotion for a source path already in flight (tested), and `BarRenderer` marks the clicked ghost (`data-promoting`) until the scanner's repaint replaces it, unmarking it only on failure (tested in `view/CalendarRenderer.test.ts`). Without the mark, a click between resolve and repaint reads the settled cache, finds no remind date, and shows "Failed to promote reminder."
+With a mouse, a click on a reminder ghost promotes (`BarRenderer`), so a double-click asks twice. (On a touch device a tap opens the details panel, whose button promotes and closes it.) `promoteReminder` returns the running promotion for a source path already in flight (tested), and `BarRenderer` marks the clicked ghost (`data-promoting`) until the scanner's repaint replaces it, unmarking it only on failure (tested in `view/CalendarRenderer.test.ts`). Without the mark, a click between resolve and repaint reads the settled cache, finds no remind date, and shows "Failed to promote reminder."
 
 ## One note, multiple items
 

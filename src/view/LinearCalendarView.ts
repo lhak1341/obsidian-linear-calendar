@@ -1,7 +1,8 @@
-import { ItemView, Menu, Notice, WorkspaceLeaf } from "obsidian";
+import { ItemView, Menu, WorkspaceLeaf } from "obsidian";
 import { VIEW_TYPE_LINEAR_CALENDAR } from "../constants";
 import { CreateEventModal } from "../CreateEventModal";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
+import { createDailyNote } from "./calendarInteractions";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
 import { today, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { restoreViewState, type ViewState } from "../utils/viewState";
@@ -195,15 +196,7 @@ export class LinearCalendarView extends ItemView {
 			menu.addItem((item) =>
 				item.setTitle("Create daily note")
 					.setIcon("file-plus")
-					.onClick(async () => {
-						try {
-							const file = await dailyNotes.create(day);
-							await this.app.workspace.openLinkText(file.path, "", false);
-						} catch (err) {
-							console.error("[linear-calendar] create daily note failed:", err);
-							new Notice("Failed to create daily note.");
-						}
-					})
+					.onClick(() => createDailyNote(this.app, dailyNotes, day))
 			);
 		}
 		menu.addItem((item) =>

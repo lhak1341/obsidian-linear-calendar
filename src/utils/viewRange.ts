@@ -1,7 +1,7 @@
 import type { AlignMode, CalendarItem } from "../types";
 import { MAX_WATERFALL_ROWS } from "../constants";
-import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type RowSegment } from "./barLayout";
-import { MONTH_NAMES, addDays, calendarDay, dayParts, daysInMonth, type CalendarDay } from "./calendarDay";
+import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type Placement, type RowSegment } from "./barLayout";
+import { MONTH_NAMES, addDays, calendarDay, dayParts, daysInMonth, formatMonthLabel, type CalendarDay } from "./calendarDay";
 
 /** A run of consecutive calendar days, possibly crossing a month or year. */
 export interface DayWindow {
@@ -10,13 +10,14 @@ export interface DayWindow {
 }
 
 /**
- * What a calendar shows: a whole year (one row per month) or a day
- * window (one row of consecutive days). Hosts build this plain value; `resolveRange` answers
- * every question about it, so no renderer branches on the kind.
+ * What a calendar shows: a whole year (one row per month), a day window (one row of consecutive
+ * days) or a day list (one row per day, `first` to `last` inclusive). Hosts build this plain
+ * value; `resolveRange` answers every question about it, so no renderer branches on the kind.
  */
 export type ViewRange =
 	| { kind: "year"; year: number; alignMode: AlignMode }
-	| ({ kind: "window" } & DayWindow);
+	| ({ kind: "window" } & DayWindow)
+	| { kind: "dayList"; first: CalendarDay; last: CalendarDay };
 
 /** One day in a row. `column` is 0-based within the row. */
 export interface RangeCell {
@@ -27,7 +28,7 @@ export interface RangeCell {
 	column: number;
 	/** 0 = Sunday. */
 	weekday: number;
-	/** A window's first of a month after its first column; labelled "M/1". */
+	/** A window's first of a month after its first column, labelled "M/1"; a day list's every first of a month. */
 	monthStart: boolean;
 	/** Keeps its label in a narrow calendar: 1, 5, 10, 15, 20, 25, 30. */
 	tick: boolean;
@@ -65,7 +66,17 @@ export interface ResolvedRange {
 const isTick = (day: number) => day === 1 || day % 5 === 0;
 
 export function resolveRange(range: ViewRange): ResolvedRange {
-	return range.kind === "year" ? resolveYear(range.year, range.alignMode) : resolveWindow(range);
+	switch (range.kind) {
+		case "year": return resolveYear(range.year, range.alignMode);
+		case "window": return resolveWindow(range);
+		case "dayList": return resolveDayList(range.first, range.last);
+	}
+}
+
+/** The phone's run of days around `today`: the first of last month to the end of next year. */
+export function dayListAround(today: CalendarDay): ViewRange {
+	const { year, month } = dayParts(today);
+	return { kind: "dayList", first: calendarDay(year, month - 1, 1), last: calendarDay(year + 1, 11, 31) };
 }
 
 function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
@@ -158,5 +169,52 @@ function layoutWindow(items: CalendarItem[], window: DayWindow, maxLanes: number
 			home: spanInWindow(window, newStart, newEnd),
 			ghosts: [] as GhostPlacement[],
 		}),
+	};
+}
+
+/** One row per day, each a single cell labelled with its month. */
+function resolveDayList(first: CalendarDay, last: CalendarDay): ResolvedRange {
+	const rows = Array.from({ length: last - first + 1 }, (_, row): RangeRow => {
+		const date = addDays(first, row);
+		const { month, dayOfMonth, weekday } = dayParts(date);
+		return {
+			label: formatMonthLabel(date),
+			columns: 1,
+			weekdayOffset: 0,
+			cells: [{ date, month, dayOfMonth, column: 0, weekday, monthStart: dayOfMonth === 1, tick: isTick(dayOfMonth) }],
+			emptyColumns: [],
+		};
+	});
+
+	return {
+		rows,
+		first,
+		last,
+		layoutBars: (items) => layoutStripes(items, first, last, MAX_WATERFALL_ROWS),
+		locate: (date) => (date >= first && date <= last ? { row: date - first, column: 0 } : null),
+	};
+}
+
+/**
+ * A day list's bars are stripes running down the days, so an item keeps one lane over all its rows.
+ * Only items longer than a day get one: a one-day item is just named on its day.
+ */
+function layoutStripes(items: CalendarItem[], first: CalendarDay, last: CalendarDay, maxLanes: number): BarLayout {
+	const runs = items
+		.filter((item) => item.dateEnd > item.dateStart && item.dateEnd >= first && item.dateStart <= last)
+		.map((item): RowSegment => ({ item, row: 0, startDay: item.dateStart, endDay: item.dateEnd }));
+
+	const byRow = new Map<number, Placement[]>();
+	for (const { segment: { item }, lane } of packSegments(runs, maxLanes)) {
+		for (let row = Math.max(item.dateStart, first) - first; row <= Math.min(item.dateEnd, last) - first; row++) {
+			const placements = byRow.get(row) ?? [];
+			placements.push({ segment: { item, row, startDay: 1, endDay: 1 }, lane });
+			byRow.set(row, placements);
+		}
+	}
+	return {
+		placementsFor: (row) => byRow.get(row) ?? [],
+		// Nothing in a day list is dragged.
+		previewMove: () => ({ home: null, ghosts: [] }),
 	};
 }

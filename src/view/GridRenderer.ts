@@ -3,23 +3,7 @@ import type { TFile } from "obsidian";
 import type { DailyNoteStyle } from "../types";
 import type { CalendarDay } from "../utils/calendarDay";
 import type { RangeCell, RangeRow, ResolvedRange } from "../utils/viewRange";
-
-function computeTint(color: string | null, hover: boolean): string {
-	const pct = hover ? 22 : 12;
-	if (!color) return `color-mix(in srgb, var(--lk-accent) ${pct}%, transparent)`;
-	const r = parseInt(color.slice(1, 3), 16);
-	const g = parseInt(color.slice(3, 5), 16);
-	const b = parseInt(color.slice(5, 7), 16);
-	return `rgba(${r}, ${g}, ${b}, ${hover ? 0.25 : 0.15})`;
-}
-
-function computeSolidColor(color: string | null): string {
-	return color ?? "var(--lk-accent)";
-}
-
-const WEEKDAY_ABBR = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const WEEKDAY_KANJI = ["日", "月", "火", "水", "木", "金", "土"];
-
+import { markDailyNote, weekdayLabel } from "./dayMarks";
 
 /** A rendered row of the range: where its bars go and how their spans map onto its grid. */
 export interface RowRef {
@@ -31,6 +15,8 @@ export interface RowRef {
 }
 
 export interface GridRenderCallbacks {
+	/** On a touch device: a tap on any day, in place of every other day gesture. */
+	onDayTap?: (day: CalendarDay) => void;
 	onDayClick: (day: CalendarDay) => void;
 	onDayDblClick?: (day: CalendarDay) => void;
 	onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
@@ -51,6 +37,7 @@ export class GridRenderer {
 	private containerEl: HTMLElement;
 	private rowRefs: RowRef[] = [];
 	private dayOfCell = new WeakMap<HTMLElement, CalendarDay>();
+	private onDayTap?: (day: CalendarDay) => void;
 	private onDayClick?: (day: CalendarDay) => void;
 	private onDayDblClick?: (day: CalendarDay) => void;
 	private onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
@@ -73,6 +60,7 @@ export class GridRenderer {
 		this.dailyNoteStyle = dailyNoteStyle;
 		this.japaneseWeekdayLabels = japaneseWeekdayLabels;
 
+		this.onDayTap = callbacks.onDayTap;
 		this.onDayClick = callbacks.onDayClick;
 		this.onDayDblClick = callbacks.onDayDblClick;
 		this.onDayContextMenu = callbacks.onDayContextMenu;
@@ -123,22 +111,23 @@ export class GridRenderer {
 		if (hasDailyNote) cellEl.addClass("lc-has-daily-note");
 
 		cellEl.createSpan({ cls: "lc-day-num", text: String(dayOfMonth) });
-		cellEl.createSpan({ cls: "lc-day-weekday", text: (this.japaneseWeekdayLabels ? WEEKDAY_KANJI : WEEKDAY_ABBR)[dow] });
+		cellEl.createSpan({ cls: "lc-day-weekday", text: weekdayLabel(dow, this.japaneseWeekdayLabels) });
 
 		this.attachCellHandlers(cellEl, date, hasDailyNote);
 	}
 
 	private attachCellHandlers(cellEl: HTMLElement, day: CalendarDay, hasDailyNote: boolean): void {
-		if (hasDailyNote) {
-			if (this.dailyNoteStyle === "tint") {
-				cellEl.addClass("lc-daily-tint");
-				cellEl.style.setProperty("--lc-daily-tint", computeTint(this.dailyNoteColor, false));
-				cellEl.style.setProperty("--lc-daily-tint-hover", computeTint(this.dailyNoteColor, true));
-			} else {
-				cellEl.addClass("lc-daily-border-top");
-				cellEl.style.setProperty("--lc-daily-color", computeSolidColor(this.dailyNoteColor));
-			}
+		if (hasDailyNote) markDailyNote(cellEl, this.dailyNoteStyle, this.dailyNoteColor);
 
+		const { onDayTap } = this;
+		if (onDayTap) {
+			cellEl.addEventListener("click", () => onDayTap(day));
+			// Obsidian turns a long press into a contextmenu; a touch device has no day menu.
+			cellEl.addEventListener("contextmenu", (event) => event.preventDefault());
+			return;
+		}
+
+		if (hasDailyNote) {
 			// Fires on a single click only once 220ms pass with no dblclick — debounce() with
 			// `resetTimer: true` both delays and (via `.cancel()`) disambiguates against a
 			// following dblclick.

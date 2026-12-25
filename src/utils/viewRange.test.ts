@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalendarItem } from "../types";
 import type { CalendarDay } from "./calendarDay";
 import { MAX_WATERFALL_ROWS } from "../constants";
-import { resolveRange, windowEnd, type ViewRange } from "./viewRange";
+import { dayListAround, resolveRange, windowEnd, type ViewRange } from "./viewRange";
 import { day } from "../../test/day";
 
 const year = (y: number, alignMode: "date" | "weekday" = "date"): ViewRange =>
@@ -186,5 +186,41 @@ describe("layoutBars", () => {
 		it("has no home slice once dragged out of the window", () => {
 			expect(layout.previewMove(0, day("2027-01-01"), day("2027-01-01")).home).toBeNull();
 		});
+	});
+});
+
+describe("a day list", () => {
+	const range = resolveRange(dayListAround(day("2026-12-25")));
+
+	it("runs from the first of last month to the end of next year, one row per day", () => {
+		expect([range.first, range.last]).toEqual([day("2026-11-01"), day("2027-12-31")]);
+		expect(range.rows).toHaveLength(426);
+		expect(range.rows.every((r) => r.cells.length === 1)).toBe(true);
+		expect(range.rows[61]).toMatchObject({ label: "Jan 2027", cells: [{ date: day("2027-01-01"), monthStart: true }] });
+	});
+
+	it("reaches back into last year in January", () => {
+		expect(resolveRange(dayListAround(day("2027-01-31"))).first).toBe(day("2026-12-01"));
+	});
+
+	it("finds a day by its row, and none outside the run", () => {
+		expect(range.locate(day("2027-01-01"))).toEqual({ row: 61, column: 0 });
+		expect(range.locate(day("2026-10-31"))).toBeNull();
+		expect(range.locate(day("2028-01-01"))).toBeNull();
+	});
+
+	const lanes = (items: CalendarItem[], iso: string) =>
+		range.layoutBars(items).placementsFor(range.locate(day(iso))!.row).map((p) => [p.segment.item.title, p.lane]);
+
+	it("keeps a long item in one lane over all its days, clipped to the run", () => {
+		const items = [event("long", day("2026-10-01"), day("2026-12-02")), event("short", day("2026-11-30"), day("2026-12-03"))];
+		expect(lanes(items, "2026-11-01")).toEqual([["long", 0]]);
+		expect(lanes(items, "2026-12-02")).toEqual([["long", 0], ["short", 1]]);
+		expect(lanes(items, "2026-12-03")).toEqual([["short", 1]]);
+		expect(lanes(items, "2026-12-04")).toEqual([]);
+	});
+
+	it("gives a one-day item no stripe", () => {
+		expect(lanes([event("a", day("2026-12-02"))], "2026-12-02")).toEqual([]);
 	});
 });

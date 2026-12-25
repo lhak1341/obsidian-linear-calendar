@@ -30,11 +30,17 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Daily note**: the note for one date, located via another plugin's folder and format settings. Looked up only through `DailyNotes.get(day)`.
 
-**View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode) or a **day window**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
+**View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode), a **day window** or a **day list**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
 
 **Day window**: a run of consecutive days (`DayWindow`: a start and a count) drawn as a single row, crossing months and years. A first of a month after the row's first column is labelled "M/1" (hidden in a narrow calendar within two days of today).
 
-**Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped by the range.
+**Day list** (`DayList`, `view/DayList.ts`): the phone calendar's layout: one line per day, from the first of last month to the end of next year, opened on today. An item is named on its first day. One longer than a day also runs down the left as a stripe and is named again on today and at each month start. `PhoneCalendarView` hosts it.
+
+**Details panel**: what tapping an item opens on a touch device: its dates, tags, age and description, "Open note", and "Edit" for notes in the event folder. For a reminder, "Create note from reminder" and "Open source note". The tap itself never opens or creates a note.
+
+**Day panel**: what tapping a day opens on a touch device: every item on that day that passes the category filter (those past the lane cap too), "Create event" on that day, and its daily note, opened or created. Both panels are `TapPanels`.
+
+**Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip, a day in a day list), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped by the range. In a day list a lane is a stripe's place across the line, kept over all its days.
 
 **Narrow calendar**: a year or strip too narrow for every day label. All days still fit; only days 1, 5, 10 … 30, today and a month change are labelled, and one-day bars are plain colour. The stylesheet decides (`--lc-narrow`), by the calendar's own width.
 

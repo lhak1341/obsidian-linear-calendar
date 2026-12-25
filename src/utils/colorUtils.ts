@@ -31,6 +31,11 @@ export function buildTagColorMap(
 	return map;
 }
 
+/** A category's hue in a map from `buildTagColorMap`; the first hue for one the map lacks. */
+export function hueOfCategory(hues: Map<string, TagHue>, category: string): TagHue {
+	return hues.get(category) ?? HUE_ORDER[0];
+}
+
 /**
  * OKLab chroma below which a saved hex colour reads as grey. The old Google palette's Graphite
  * (#616161) is 0; its least saturated colour, Lavender (#7986CB), is about 0.09.

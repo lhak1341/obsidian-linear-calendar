@@ -30,3 +30,9 @@ What unit tests cannot reach: metadata-cache timing, real layout and real input.
 ## Testing mountRollingStrip for another date range without faking the date
 
 `mountRollingStrip` always starts today, but its returned handle exposes `next()`/`prev()`/`today()`, which page by 30 days. Mount a throwaway instance via `eval` (append a scratch div, call `plugin.mountRollingStrip(containerEl, catsEl)`, keep the handle on `window`), then call `.next()`/`.prev()` to walk to any range for inspection — call `.destroy()` and remove the div when done. Avoids needing a real date in a short month to test short-month-specific rendering.
+
+## The phone and tablet layouts, in emulation
+
+- Size the window first (`require("electron").remote.getCurrentWindow().setSize(402, 874)`, 1100 x 850 for a tablet; lower the minimum size before it), then `obsidian vault=test-vault dev:mobile on`. It reloads the vault, and which layout you get is decided at that load, so reload after resizing. Afterwards `dev:mobile off` and put the window's old bounds back.
+- For a crowded list without writing notes, override `view.deps.source.items` in memory and call `view.list.render()`; a reload undoes it.
+- Emulation has no on-screen keyboard, touch or sidebar swipes, and draws a scrollbar a phone does not: those need the real phone.

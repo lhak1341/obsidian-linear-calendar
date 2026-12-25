@@ -68,7 +68,7 @@
   with the hues. Text roles flip lightness with the mode and hues do not, so text-muted itself
   would be darker than every hue in light mode and brighter than most in dark. The neutral's own
   chroma and hue are kept, so the grey is neutral in Capritarius and warm in Primary. The daily-note highlight colour is still a free hex.
-- `settings.ts` mutates `plugin.settings` in place, then `saveSettings()` saves and calls `SettingsChanges.notify()`. `CalendarRenderer` subscribes via `onChange` and repaints fully, so a host does not (see "Repaints" in `view/CLAUDE.md`; the mapping is pinned by `view/calendarRepaints.test.ts`). Everything reads settings through a `getSettings` getter, never a captured object. The wiring itself (constructor subscribes, `cleanup()` unsubscribes, which repaint keeps the day cells) is pinned by `view/CalendarRenderer.test.ts`.
+- `settings.ts` mutates `plugin.settings` in place, then `saveSettings()` saves and calls `SettingsChanges.notify()`. `CalendarRenderer` (and the phone's `DayList`) subscribes via `onChange` and repaints fully, so a host does not (see "Repaints" in `view/CLAUDE.md`; the mapping is pinned by `view/calendarRepaints.test.ts`). Everything reads settings through a `getSettings` getter, never a captured object. The wiring itself (constructor subscribes, `cleanup()` unsubscribes, which repaint keeps the day cells) is pinned by `view/CalendarRenderer.test.ts`.
 
 ## Daily notes
 
