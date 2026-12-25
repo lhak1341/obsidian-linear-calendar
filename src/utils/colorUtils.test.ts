@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { buildTagColorMap, rgbToHex, tagHueFromSaved } from "./colorUtils";
 import type { CalendarItem } from "../types";
+import { day } from "../../test/day";
 
 function makeItem(tag?: string): CalendarItem {
 	return {
 		kind: "event",
 		filePath: "f.md",
 		title: "T",
-		dateStart: new Date("2024-01-01"),
-		dateEnd: new Date("2024-01-01"),
+		dateStart: day("2024-01-01"),
+		dateEnd: day("2024-01-01"),
 		tags: tag ? [tag] : undefined,
 	};
 }

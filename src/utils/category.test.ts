@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { UNCATEGORIZED, categoryOf, categoryLabel, visibleItems, countByCategory, toggleCategory } from "./category";
 import type { CalendarItem } from "../types";
+import { day } from "../../test/day";
 
 function item(tags?: string[]): CalendarItem {
-	return { kind: "event", filePath: "n.md", title: "N", dateStart: new Date(2026, 0, 1), dateEnd: new Date(2026, 0, 1), tags };
+	return { kind: "event", filePath: "n.md", title: "N", dateStart: day("2026-01-01"), dateEnd: day("2026-01-01"), tags };
 }
 
 describe("categoryOf", () => {

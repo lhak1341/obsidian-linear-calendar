@@ -1,4 +1,5 @@
-import { dayAt, windowEnd, type DayWindow } from "../utils/viewRange";
+import { addDays, toLocalDate, today, type CalendarDay } from "../utils/calendarDay";
+import { windowEnd, type DayWindow } from "../utils/viewRange";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
 
 /** Handle returned by {@link LinearCalendarPlugin.mountRollingStrip} for host-driven paging. */
@@ -24,7 +25,7 @@ const ROLLOVER_CHECK_MS = 60_000;
  */
 export class RollingStrip implements RollingStripHandle {
 	private pageOffset = 0;
-	private renderedDay = "";
+	private renderedDay: CalendarDay | null = null;
 	private shown!: DayWindow;
 	private renderer: CalendarRenderer;
 	private resizeObserver: ResizeObserver;
@@ -33,7 +34,8 @@ export class RollingStrip implements RollingStripHandle {
 	/**
 	 * `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note
 	 * or settings change), not after an item change or a category toggle: those repaint bars only
-	 * and cannot move the window.
+	 * and cannot move the window. It passes local-midnight `Date`s, not
+	 * `CalendarDay`s: that is what the dashboard expects.
 	 */
 	constructor(
 		deps: CalendarDeps,
@@ -48,7 +50,7 @@ export class RollingStrip implements RollingStripHandle {
 			categoriesEl,
 			config: () => this.renderConfig(),
 			hiddenCategories: new Set<string>(),
-			afterRender: () => this.onRangeChange?.(this.shown.start, windowEnd(this.shown)),
+			afterRender: () => this.onRangeChange?.(toLocalDate(this.shown.start), toLocalDate(windowEnd(this.shown))),
 		});
 
 		this.render();
@@ -64,7 +66,7 @@ export class RollingStrip implements RollingStripHandle {
 		this.resizeObserver.observe(container);
 
 		this.rolloverTimer = window.setInterval(() => {
-			if (new Date().toDateString() !== this.renderedDay) this.render();
+			if (today() !== this.renderedDay) this.render();
 		}, ROLLOVER_CHECK_MS);
 	}
 
@@ -96,9 +98,8 @@ export class RollingStrip implements RollingStripHandle {
 
 	/** Read by the renderer on every full render; records the window it drew for `afterRender` and the midnight check. */
 	private renderConfig(): RenderConfig {
-		const now = new Date();
-		this.renderedDay = now.toDateString();
-		this.shown = { start: dayAt(now, this.pageOffset), days: WINDOW_DAYS };
+		this.renderedDay = today();
+		this.shown = { start: addDays(this.renderedDay, this.pageOffset), days: WINDOW_DAYS };
 		return { range: { kind: "window", ...this.shown }, rowHeight: 0 };
 	}
 }

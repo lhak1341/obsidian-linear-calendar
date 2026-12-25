@@ -22,7 +22,7 @@ icon: briefcase
 ### What puts a note on the calendar
 
 1. **A `linear-calendar` tag.** Either `linear-calendar` or a subtag such as `linear-calendar/work`, in frontmatter or inline (`#linear-calendar/work`). The subtag is the note's category and sets its colour.
-2. **A start date**, as `YYYY-MM-DD`, in `datestart`.
+2. **A start date**, as `YYYY-MM-DD`, in `datestart`. A time after it is ignored.
 3. **Optionally**, an end date in `dateend` and an icon name in `icon`. Without an end date the note is a single-day marker.
 
 A note that misses the first two is left out without a warning, so check them first when something doesn't appear. An end date that comes before the start, or one that can't be read, is treated as a single day.

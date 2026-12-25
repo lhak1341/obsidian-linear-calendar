@@ -1,5 +1,5 @@
 import type { EventFields } from "./eventFields";
-import { addMonthsClamped, formatISODate, parseDateString } from "./utils/dateUtils";
+import { addDays, addMonthsClamped, formatISODate, parseDateString, type CalendarDay } from "./utils/calendarDay";
 
 export type RemindUnit = "days" | "weeks" | "months" | "years";
 
@@ -20,12 +20,12 @@ export interface EventFormState {
 }
 
 export type BuiltEventFields =
-	| { ok: true; date: Date; fields: EventFields }
+	| { ok: true; date: CalendarDay; fields: EventFields }
 	/** `error` is a message to show; absent when the form is simply not submittable yet (no date). */
 	| { ok: false; error?: string };
 
 /** A blank form dated `date`. */
-export function emptyFormState(date: Date): EventFormState {
+export function emptyFormState(date: CalendarDay): EventFormState {
 	return {
 		title: "",
 		tag: "",
@@ -42,20 +42,20 @@ export function emptyFormState(date: Date): EventFormState {
 	};
 }
 
-function parseInput(value: string): Date | undefined {
+function parseInput(value: string): CalendarDay | undefined {
 	return parseDateString(value) ?? undefined;
 }
 
-function addToDate(date: Date, amount: number, unit: RemindUnit): Date {
+function addToDate(date: CalendarDay, amount: number, unit: RemindUnit): CalendarDay {
 	switch (unit) {
-		case "days": return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
-		case "weeks": return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount * 7);
+		case "days": return addDays(date, amount);
+		case "weeks": return addDays(date, amount * 7);
 		case "months": return addMonthsClamped(date, amount);
 		case "years": return addMonthsClamped(date, amount * 12);
 	}
 }
 
-function remindDate(state: EventFormState, eventDate: Date): Date | undefined {
+function remindDate(state: EventFormState, eventDate: CalendarDay): CalendarDay | undefined {
 	if (state.remindMode === "exact") return parseInput(state.remindStr);
 	const amount = Number(state.remindAmount);
 	if (!Number.isFinite(amount) || amount <= 0) return undefined;
@@ -68,9 +68,9 @@ function remindDate(state: EventFormState, eventDate: Date): Date | undefined {
  */
 export function buildEventFields(state: EventFormState, { remindProp }: { remindProp: string }): BuiltEventFields {
 	const date = parseInput(state.dateStr);
-	if (!date) return { ok: false };
+	if (date === undefined) return { ok: false };
 	const dateEnd = parseInput(state.dateEndStr);
-	if (dateEnd && dateEnd < date) return { ok: false, error: "End date is before the start date." };
+	if (dateEnd !== undefined && dateEnd < date) return { ok: false, error: "End date is before the start date." };
 	return {
 		ok: true,
 		date,
@@ -90,7 +90,7 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
  * Note fields → form, laid over `base` (what the form shows for anything the note lacks).
  * A stored reminder is always shown as an exact date.
  */
-export function formStateFromFields(date: Date | null | undefined, fields: EventFields, base: EventFormState): EventFormState {
+export function formStateFromFields(date: CalendarDay | null | undefined, fields: EventFields, base: EventFormState): EventFormState {
 	return {
 		...base,
 		title: fields.title ?? "",
@@ -98,9 +98,9 @@ export function formStateFromFields(date: Date | null | undefined, fields: Event
 		icon: fields.icon || base.icon,
 		anniversary: fields.anniversary ?? false,
 		description: fields.description || base.description,
-		dateStr: date ? formatISODate(date) : base.dateStr,
-		dateEndStr: fields.dateEnd ? formatISODate(fields.dateEnd) : base.dateEndStr,
-		...(fields.remindOn
+		dateStr: date != null ? formatISODate(date) : base.dateStr,
+		dateEndStr: fields.dateEnd !== undefined ? formatISODate(fields.dateEnd) : base.dateEndStr,
+		...(fields.remindOn !== undefined
 			? { remindEnabled: true, remindMode: "exact" as const, remindStr: formatISODate(fields.remindOn) }
 			: {}),
 	};

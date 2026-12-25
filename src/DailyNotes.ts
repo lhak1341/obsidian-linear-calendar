@@ -1,6 +1,6 @@
 import { debounce, moment, normalizePath, TFile, TFolder, Vault } from "obsidian";
 import type { App, Component, Debouncer, TAbstractFile } from "obsidian";
-import { formatISODate } from "./utils/dateUtils";
+import { calendarDay, toLocalDate, type CalendarDay } from "./utils/calendarDay";
 
 interface DailyPluginSettings {
 	daily?: { enabled: boolean; format?: string; folder?: string; template?: string };
@@ -28,7 +28,7 @@ interface AppInternal extends App {
 /** Quiet period before subscribers hear about a burst of vault events. */
 const CHANGE_DEBOUNCE_MS = 300;
 
-type MomentLike = (s: string, fmt: string, strict: boolean) => { isValid(): boolean; format(f: string): string };
+type MomentLike = (s: string, fmt: string, strict: boolean) => { isValid(): boolean; year(): number; month(): number; date(): number };
 type MomentAt = (d: Date) => { format(f: string): string };
 
 function getDailyNoteSettings(app: App): { folder: string; format: string; template: string } {
@@ -52,7 +52,7 @@ function getDailyNoteSettings(app: App): { folder: string; format: string; templ
 }
 
 /**
- * The vault's daily notes, looked up by calendar day. Months are 0-based, like `Date`.
+ * The vault's daily notes, looked up by calendar day.
  *
  * The folder and format come from another plugin's settings, which fire no event, so every
  * `get` compares them with the ones the index was built from and rebuilds when they differ.
@@ -60,7 +60,7 @@ function getDailyNoteSettings(app: App): { folder: string; format: string; templ
  * rebuilt on the next `get`, and subscribers hear about it (debounced) so they can repaint.
  */
 export class DailyNotes {
-	private index: Map<string, TFile> | null = null;
+	private index: Map<CalendarDay, TFile> | null = null;
 	/** `folder|format` the index was built from. */
 	private builtWith = "";
 	private subscribers = new Set<() => void>();
@@ -83,15 +83,15 @@ export class DailyNotes {
 		owner.register(() => this.notifySubscribers.cancel());
 	}
 
-	get(year: number, month: number, day: number): TFile | undefined {
-		return this.ensureIndex().get(formatISODate(new Date(year, month, day)));
+	get(day: CalendarDay): TFile | undefined {
+		return this.ensureIndex().get(day);
 	}
 
 	/** Creates the day's note from the daily-note template. Throws like `vault.create` if it already exists. */
-	async create(year: number, month: number, day: number): Promise<TFile> {
+	async create(day: CalendarDay): Promise<TFile> {
 		const { folder, format, template } = getDailyNoteSettings(this.app);
 		const { vault } = this.app;
-		const filename = (moment as unknown as MomentAt)(new Date(year, month, day)).format(format);
+		const filename = (moment as unknown as MomentAt)(toLocalDate(day)).format(format);
 
 		if (folder) {
 			const normalizedFolder = normalizePath(folder);
@@ -121,7 +121,7 @@ export class DailyNotes {
 		const file = await vault.create(filePath, content);
 		// Visible to the very next `get`, without waiting on the vault's own create event.
 		if (this.index && this.builtWith === `${folder}|${format}`) {
-			this.index.set(formatISODate(new Date(year, month, day)), file);
+			this.index.set(day, file);
 		}
 		return file;
 	}
@@ -136,12 +136,12 @@ export class DailyNotes {
 		return () => { this.subscribers.delete(cb); };
 	}
 
-	private ensureIndex(): Map<string, TFile> {
+	private ensureIndex(): Map<CalendarDay, TFile> {
 		const { folder, format } = getDailyNoteSettings(this.app);
 		const sig = `${folder}|${format}`;
 		if (this.index && this.builtWith === sig) return this.index;
 
-		const result = new Map<string, TFile>();
+		const result = new Map<CalendarDay, TFile>();
 		const folderAbstract = folder
 			? this.app.vault.getAbstractFileByPath(normalizePath(folder))
 			: this.app.vault.getRoot();
@@ -150,7 +150,7 @@ export class DailyNotes {
 			Vault.recurseChildren(folderAbstract, (file) => {
 				if (!(file instanceof TFile) || file.extension !== "md") return;
 				const date = (moment as unknown as MomentLike)(file.basename, format, true);
-				if (date.isValid()) result.set(date.format("YYYY-MM-DD"), file);
+				if (date.isValid()) result.set(calendarDay(date.year(), date.month(), date.date()), file);
 			});
 		}
 

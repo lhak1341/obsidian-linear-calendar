@@ -1,17 +1,18 @@
 import type { Hue } from "@lhak/style";
 import type { FontRoleSettings } from "@lhak/style/obsidian-helpers/font-roles";
+import type { CalendarDay } from "./utils/calendarDay";
 
 export type AlignMode = "date" | "weekday";
 
 /** Writes a drag-committed date change to a note's frontmatter. */
-export type DropCommitFn = (filePath: string, oldStart: Date, newStart: Date, newEnd: Date) => Promise<void>;
+export type DropCommitFn = (filePath: string, oldStart: CalendarDay, newStart: CalendarDay, newEnd: CalendarDay) => Promise<void>;
 
 export interface CalendarItemBase {
 	filePath: string;
 	title: string;
 	/** The item's own span, never cut to what a view shows (a recurrence's is its projected span); layouts clip it per row. */
-	dateStart: Date;
-	dateEnd: Date;
+	dateStart: CalendarDay;
+	dateEnd: CalendarDay;
 	color?: string;
 	tags?: string[];
 	icon?: string;

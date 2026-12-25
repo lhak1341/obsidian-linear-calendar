@@ -14,6 +14,7 @@ import type { CalendarDeps } from "./view/CalendarRenderer";
 import type { RollingStripHandle } from "./view/RollingStrip";
 import { buildTagColorMap } from "./utils/colorUtils";
 import { loadSettingsFrom } from "./savedSettings";
+import { calendarDay } from "./utils/calendarDay";
 
 export type { RollingStripHandle };
 
@@ -63,11 +64,11 @@ export default class LinearCalendarPlugin extends Plugin {
 	}
 
 	/**
-	 * Public API for other plugins — the items touching `year` (each with its own span, not cut to
-	 * the year) + each tag's resolved hue name.
+	 * The items touching `year` (each with its own span, not cut to the year) + each tag's resolved
+	 * hue name. For the settings tab; no other plugin calls it.
 	 */
 	getCalendarData(year: number): { items: CalendarItem[]; colorMap: Map<string, TagHue> } {
-		const items = this.scanner.items(new Date(year, 0, 1), new Date(year, 11, 31));
+		const items = this.scanner.items(calendarDay(year, 0, 1), calendarDay(year, 11, 31));
 		const colorMap = buildTagColorMap(items, this.settings.colorMap);
 		return { items, colorMap };
 	}

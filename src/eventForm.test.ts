@@ -1,12 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { buildEventFields, emptyFormState, formStateFromFields, type EventFormState } from "./eventForm";
 import type { EventFields } from "./eventFields";
+import { day } from "../test/day";
 
-const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const withRemind = { remindProp: "remindOn" };
 
 function form(over: Partial<EventFormState> = {}): EventFormState {
-	return { ...emptyFormState(d(2026, 1, 31)), ...over };
+	return { ...emptyFormState(day("2026-01-31")), ...over };
 }
 
 function built(over: Partial<EventFormState>, opts = withRemind) {
@@ -24,7 +24,7 @@ describe("buildEventFields", () => {
 		expect(out).toEqual({ ok: false, error: "End date is before the start date." });
 	});
 	it("accepts an end equal to the start", () => {
-		expect(built({ dateEndStr: "2026-01-31" }).fields.dateEnd).toEqual(d(2026, 1, 31));
+		expect(built({ dateEndStr: "2026-01-31" }).fields.dateEnd).toEqual(day("2026-01-31"));
 	});
 	it("treats an empty end as none", () => expect(built({}).fields.dateEnd).toBeUndefined());
 	it("turns empty tag, icon and description into undefined but keeps title as is", () => {
@@ -42,14 +42,18 @@ describe("buildEventFields", () => {
 		it("is dropped when the mapping has no remindProp", () => {
 			expect(built({ ...on, remindAmount: "3" }, { remindProp: "" }).fields.remindOn).toBeUndefined();
 		});
-		it("adds days", () => expect(built({ ...on, remindAmount: "3" }).fields.remindOn).toEqual(d(2026, 2, 3)));
-		it("adds weeks", () => expect(built({ ...on, remindAmount: "2", remindUnit: "weeks" }).fields.remindOn).toEqual(d(2026, 2, 14)));
+		it("adds days", () => expect(built({ ...on, remindAmount: "3" }).fields.remindOn).toEqual(day("2026-02-03")));
+		it("adds weeks", () => expect(built({ ...on, remindAmount: "2", remindUnit: "weeks" }).fields.remindOn).toEqual(day("2026-02-14")));
+		it("drops the fraction of an amount", () => {
+			expect(built({ ...on, remindAmount: "1.5" }).fields.remindOn).toEqual(day("2026-02-01"));
+			expect(built({ ...on, remindAmount: "1.5", remindUnit: "months" }).fields.remindOn).toEqual(day("2026-02-28"));
+		});
 		it("clamps months to the target month's last day", () => {
-			expect(built({ ...on, remindAmount: "1", remindUnit: "months" }).fields.remindOn).toEqual(d(2026, 2, 28));
+			expect(built({ ...on, remindAmount: "1", remindUnit: "months" }).fields.remindOn).toEqual(day("2026-02-28"));
 		});
 		it("clamps Feb 29 plus a year", () => {
 			const out = built({ ...on, dateStr: "2028-02-29", remindAmount: "1", remindUnit: "years" });
-			expect(out.fields.remindOn).toEqual(d(2029, 2, 28));
+			expect(out.fields.remindOn).toEqual(day("2029-02-28"));
 		});
 		it("ignores a non-positive or non-numeric amount", () => {
 			for (const remindAmount of ["", "0", "-2", "abc"]) {
@@ -57,7 +61,7 @@ describe("buildEventFields", () => {
 			}
 		});
 		it("uses the exact date in exact mode", () => {
-			expect(built({ ...on, remindMode: "exact", remindStr: "2026-03-05", remindAmount: "9" }).fields.remindOn).toEqual(d(2026, 3, 5));
+			expect(built({ ...on, remindMode: "exact", remindStr: "2026-03-05", remindAmount: "9" }).fields.remindOn).toEqual(day("2026-03-05"));
 		});
 		it("is undefined for an empty exact date", () => {
 			expect(built({ ...on, remindMode: "exact" }).fields.remindOn).toBeUndefined();
@@ -72,15 +76,23 @@ describe("formStateFromFields", () => {
 		expect(formStateFromFields(undefined, {}, base)).toEqual({ ...base, title: "", tag: "", anniversary: false });
 	});
 	it("shows a stored reminder as an exact date", () => {
-		const out = formStateFromFields(d(2026, 1, 1), { remindOn: d(2026, 1, 8) }, base);
+		const out = formStateFromFields(day("2026-01-01"), { remindOn: day("2026-01-08") }, base);
 		expect(out).toMatchObject({ remindEnabled: true, remindMode: "exact", remindStr: "2026-01-08", dateStr: "2026-01-01" });
+	});
+	it("round-trips 1970-01-01, which is day 0", () => {
+		const epoch = day("1970-01-01");
+		const fields: EventFields = { title: "", anniversary: false, dateEnd: epoch, remindOn: epoch };
+		const state = formStateFromFields(epoch, fields, base);
+		expect(state).toMatchObject({ dateStr: "1970-01-01", dateEndStr: "1970-01-01", remindStr: "1970-01-01" });
+		expect(buildEventFields(state, withRemind)).toEqual({ ok: true, date: epoch, fields });
+		expect(buildEventFields({ ...state, dateStr: "1970-01-02" }, withRemind)).toMatchObject({ ok: false });
 	});
 	it("round-trips fields through the form", () => {
 		const fields: EventFields = {
 			title: "Talk", tag: "linear-calendar/work", icon: "mic", anniversary: true,
-			dateEnd: d(2026, 1, 3), description: "hi", remindOn: d(2025, 12, 25),
+			dateEnd: day("2026-01-03"), description: "hi", remindOn: day("2025-12-25"),
 		};
-		const date = d(2026, 1, 1);
+		const date = day("2026-01-01");
 		const out = buildEventFields(formStateFromFields(date, fields, base), withRemind);
 		expect(out).toEqual({ ok: true, date, fields });
 	});

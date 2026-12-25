@@ -1,5 +1,5 @@
 import type { CalendarItem } from "../types";
-import { daysInMonth } from "./dateUtils";
+import { calendarDay, dayParts, daysInMonth, type CalendarDay } from "./calendarDay";
 
 /**
  * A run of days inside one row of a view range. `row` is the range's row index (in a year, the
@@ -41,25 +41,23 @@ export interface BarLayout {
 	 * Preview of moving a bar whose home slice is in `homeRow` to `newStart`..`newEnd`.
 	 * Placed bars stay where they are; ghosts take the first free lane (the same cap as bars).
 	 */
-	previewMove(homeRow: number, newStart: Date, newEnd: Date): MovePreview;
+	previewMove(homeRow: number, newStart: CalendarDay, newEnd: CalendarDay): MovePreview;
 }
 
-/**
- * Splits `start`..`end` into one span per month (its row in a year range), clipped to `year`. Compares calendar days,
- * not timestamps, so a time-of-day on Dec 31 or Jan 1 never empties the result.
- */
-export function splitByMonth(start: Date, end: Date, year: number): DaySpan[] {
-	if (start.getFullYear() > year || end.getFullYear() < year) return [];
-	const first = start.getFullYear() < year ? { month: 0, day: 1 } : { month: start.getMonth(), day: start.getDate() };
-	const last = end.getFullYear() > year ? { month: 11, day: 31 } : { month: end.getMonth(), day: end.getDate() };
-	if (first.month === last.month && first.day > last.day) return [];
+/** Splits `start`..`end` into one span per month (its row in a year range), clipped to `year`. */
+export function splitByMonth(start: CalendarDay, end: CalendarDay, year: number): DaySpan[] {
+	const jan1 = calendarDay(year, 0, 1);
+	const dec31 = calendarDay(year, 11, 31);
+	if (end < start || start > dec31 || end < jan1) return [];
+	const first = dayParts(start < jan1 ? jan1 : start);
+	const last = dayParts(end > dec31 ? dec31 : end);
 
 	const spans: DaySpan[] = [];
 	for (let month = first.month; month <= last.month; month++) {
 		spans.push({
 			row: month,
-			startDay: month === first.month ? first.day : 1,
-			endDay: month === last.month ? last.day : daysInMonth(year, month),
+			startDay: month === first.month ? first.dayOfMonth : 1,
+			endDay: month === last.month ? last.dayOfMonth : daysInMonth(year, month),
 		});
 	}
 	return spans;

@@ -1,11 +1,11 @@
 import type { AlignMode, CalendarItem } from "../types";
 import { MAX_WATERFALL_ROWS } from "../constants";
 import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type RowSegment } from "./barLayout";
-import { MONTH_NAMES, dayNumber, daysInMonth } from "./dateUtils";
+import { MONTH_NAMES, addDays, calendarDay, dayParts, daysInMonth, type CalendarDay } from "./calendarDay";
 
 /** A run of consecutive calendar days, possibly crossing a month or year. */
 export interface DayWindow {
-	start: Date;
+	start: CalendarDay;
 	days: number;
 }
 
@@ -20,10 +20,10 @@ export type ViewRange =
 
 /** One day in a row. `column` is 0-based within the row. */
 export interface RangeCell {
-	year: number;
+	date: CalendarDay;
 	/** 0-indexed. */
 	month: number;
-	day: number;
+	dayOfMonth: number;
 	column: number;
 	/** 0 = Sunday. */
 	weekday: number;
@@ -53,12 +53,12 @@ export interface RangePosition {
 export interface ResolvedRange {
 	readonly rows: RangeRow[];
 	/** First and last day the range shows: what to ask the data source for (bars and chip counts). */
-	readonly first: Date;
-	readonly last: Date;
+	readonly first: CalendarDay;
+	readonly last: CalendarDay;
 	/** Bars packed into the range's rows; `DaySpan.row` is a row index. */
 	layoutBars(items: CalendarItem[]): BarLayout;
-	/** The cell holding `date`, or null when the range does not show it. Time of day is ignored. */
-	locate(date: Date): RangePosition | null;
+	/** The cell holding `date`, or null when the range does not show it. */
+	locate(date: CalendarDay): RangePosition | null;
 }
 
 /** The days a narrow calendar labels; day 30 to the 1st is close, which the stylesheet's collision rules settle. */
@@ -69,16 +69,18 @@ export function resolveRange(range: ViewRange): ResolvedRange {
 }
 
 function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
-	const offsetOf = (month: number) => (alignMode === "weekday" ? new Date(year, month, 1).getDay() : 0);
+	const firstWeekday = (month: number) => dayParts(calendarDay(year, month, 1)).weekday;
+	const offsetOf = (month: number) => (alignMode === "weekday" ? firstWeekday(month) : 0);
 	let columns = 31;
 	for (let m = 0; m < 12; m++) columns = Math.max(columns, offsetOf(m) + daysInMonth(year, m));
 
 	const rows: RangeRow[] = MONTH_NAMES.map((label, month) => {
 		const days = daysInMonth(year, month);
 		const weekdayOffset = offsetOf(month);
-		const firstDow = new Date(year, month, 1).getDay();
+		const monthStart = calendarDay(year, month, 1);
+		const firstDow = firstWeekday(month);
 		const cells = Array.from({ length: days }, (_, i): RangeCell => ({
-			year, month, day: i + 1, column: weekdayOffset + i, weekday: (firstDow + i) % 7, monthStart: false, tick: isTick(i + 1),
+			date: addDays(monthStart, i), month, dayOfMonth: i + 1, column: weekdayOffset + i, weekday: (firstDow + i) % 7, monthStart: false, tick: isTick(i + 1),
 		}));
 		const emptyColumns = alignMode === "date" ? Array.from({ length: columns - days }, (_, i) => days + i) : [];
 		return { label, columns, weekdayOffset, cells, emptyColumns };
@@ -86,13 +88,13 @@ function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
 
 	return {
 		rows,
-		first: new Date(year, 0, 1),
-		last: new Date(year, 11, 31),
+		first: calendarDay(year, 0, 1),
+		last: calendarDay(year, 11, 31),
 		layoutBars: (items) => layoutBars(items, year, MAX_WATERFALL_ROWS),
-		locate: (date) =>
-			date.getFullYear() === year
-				? { row: date.getMonth(), column: offsetOf(date.getMonth()) + date.getDate() - 1 }
-				: null,
+		locate: (date) => {
+			const { year: y, month, dayOfMonth } = dayParts(date);
+			return y === year ? { row: month, column: offsetOf(month) + dayOfMonth - 1 } : null;
+		},
 	};
 }
 
@@ -101,14 +103,12 @@ const WINDOW_ROW = 0;
 
 function resolveWindow(window: DayWindow): ResolvedRange {
 	const cells = Array.from({ length: window.days }, (_, column): RangeCell => {
-		const d = dayAt(window.start, column);
-		return {
-			year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), column,
-			weekday: d.getDay(), monthStart: d.getDate() === 1 && column > 0, tick: isTick(d.getDate()),
-		};
+		const date = addDays(window.start, column);
+		const { month, dayOfMonth, weekday } = dayParts(date);
+		return { date, month, dayOfMonth, column, weekday, monthStart: dayOfMonth === 1 && column > 0, tick: isTick(dayOfMonth) };
 	});
 	const row: RangeRow = {
-		label: MONTH_NAMES[window.start.getMonth()],
+		label: MONTH_NAMES[dayParts(window.start).month],
 		columns: window.days,
 		weekdayOffset: 0,
 		cells,
@@ -117,30 +117,25 @@ function resolveWindow(window: DayWindow): ResolvedRange {
 
 	return {
 		rows: [row],
-		first: dayAt(window.start, 0),
+		first: window.start,
 		last: windowEnd(window),
 		layoutBars: (items) => layoutWindow(items, window, MAX_WATERFALL_ROWS),
 		locate: (date) => {
-			const column = dayNumber(date) - dayNumber(window.start);
+			const column = date - window.start;
 			return column >= 0 && column < window.days ? { row: WINDOW_ROW, column } : null;
 		},
 	};
 }
 
-/** Calendar date `offset` days from `date`'s, at local midnight; DST never shifts the day. */
-export function dayAt(date: Date, offset: number): Date {
-	return new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
-}
-
 /** The last day inside the window. */
-export function windowEnd({ start, days }: DayWindow): Date {
-	return dayAt(start, days - 1);
+export function windowEnd({ start, days }: DayWindow): CalendarDay {
+	return addDays(start, days - 1);
 }
 
 /** The window's columns that `from`..`to` covers, or null when they don't touch it. */
-function spanInWindow(window: DayWindow, from: Date, to: Date): DaySpan | null {
-	const first = dayNumber(from) - dayNumber(window.start);
-	const last = dayNumber(to) - dayNumber(window.start);
+function spanInWindow(window: DayWindow, from: CalendarDay, to: CalendarDay): DaySpan | null {
+	const first = from - window.start;
+	const last = to - window.start;
 	if (last < 0 || first >= window.days) return null;
 	return {
 		row: WINDOW_ROW,

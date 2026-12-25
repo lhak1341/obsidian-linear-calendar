@@ -3,20 +3,19 @@
 ## Public API — coordinated with obsidian-lhak-dashboard
 
 - `mountRollingStrip(container, categoriesEl, onRangeChange?)` (returns `RollingStripHandle`:
-  `next`/`prev`/`today`/`destroy`) and `getCalendarData(year)` on `LinearCalendarPlugin`
-  are called at runtime by `obsidian-lhak-dashboard`. Changing either signature requires
-  coordinating both repos.
-- `mountRollingStrip` is a one-line `new RollingStrip(...)`; the strip itself lives in `view/RollingStrip.ts` (a class implementing `RollingStripHandle`). `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note or settings change), not only on navigation; not after an item change or a category toggle, which repaint bars only and cannot move the window. The dashboard uses it only for a range label (`CalendarPanel.ts`).
-- Types used only internally by those two (e.g. `RenderConfig`) are **not** part of the
+  `next`/`prev`/`today`/`destroy`) on `LinearCalendarPlugin` is called at runtime by
+  `obsidian-lhak-dashboard`. Changing its signature requires coordinating both repos.
+- `mountRollingStrip` is a one-line `new RollingStrip(...)`; the strip itself lives in `view/RollingStrip.ts` (a class implementing `RollingStripHandle`). `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note or settings change), not only on navigation; not after an item change or a category toggle, which repaint bars only and cannot move the window. The dashboard uses it only for a range label (`CalendarPanel.ts`). It passes local-midnight `Date`s, converted from `CalendarDay` in `RollingStrip` at the last moment (pinned in `view/CalendarRenderer.test.ts`).
+- Types used only internally by it (e.g. `RenderConfig`) are **not** part of the
   coordinated surface.
-- `getCalendarData(year)` returns every item touching `year`, each with its own span (not cut to the year), so a note across New Year can appear twice (its tail and that year's copy).
-- The dashboard only calls `mountRollingStrip`, never `getCalendarData` — `CalendarItem`'s
+- `getCalendarData(year)` is for the settings tab, not public. It returns every item touching `year`, each with its own span (not cut to the year), so a note across New Year can appear twice (its tail and that year's copy).
+- The dashboard never sees an item, so `CalendarItem`'s
   field shape (e.g. `kind`/`originYear`) is free to reshape without cross-repo
   coordination.
 - `mountRollingStrip`'s `alignMode` is hardcoded to `"date"` regardless of
   `settings.alignMode`. Intentional for the one-row embed context — don't fold it
   into a settings-accessor refactor.
-- No gate pins these signatures (a type-pin test here can only restate the declaration, so
+- No gate pins the signature (a type-pin test here can only restate the declaration, so
   it would go stale in lockstep with a rename rather than catching it). The real check is a
   typecheck in `obsidian-lhak-dashboard` against this repo — deferred until the two repos
   share a build. Class has fired zero times so far; count it here when it does.
@@ -73,7 +72,7 @@
 
 ## Daily notes
 
-- `DailyNotes` (`DailyNotes.ts`) is the only place the daily-note filename format, folder and `YYYY-MM-DD` key are known: hosts call `get(year, month, day)` (0-based month) and `create(...)`, never build a key. The plugin owns one instance (built in `onload`) and passes it to the view and every rolling strip.
+- `DailyNotes` (`DailyNotes.ts`) is the only place the daily-note filename format and folder are known: hosts call `get(day)` and `create(day)` with a `CalendarDay`. The plugin owns one instance (built in `onload`) and passes it to the view and every rolling strip.
 - Folder and format come from another plugin's settings, which fire no event, so `get` compares a `folder|format` signature with the one the index was built from and rebuilds on a mismatch. Vault events drop the index only for markdown files under the folder (or a folder holding it); `onChange` notifies debounced (300ms).
 
 ## Note creation

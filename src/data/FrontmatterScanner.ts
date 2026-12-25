@@ -2,7 +2,7 @@ import { debounce, type App, type Component, type Debouncer, type TFile } from "
 import type { CalendarItem, ColumnMapping, RawCalendarItem } from "../types";
 import type { DataSource } from "./DataSource";
 import { expandForSpan } from "../utils/calendarItems";
-import { dayNumber } from "../utils/dateUtils";
+import type { CalendarDay } from "../utils/calendarDay";
 import { mapFrontmatterToItem, deriveReminderItem, hasGateTag } from "../utils/frontmatterMapper";
 
 interface CacheEntry {
@@ -70,7 +70,7 @@ export class FrontmatterScanner implements DataSource {
 		if (wasCalendarNote) this.notifySubscribers();
 	}
 
-	items(first: Date, last: Date): CalendarItem[] {
+	items(first: CalendarDay, last: CalendarDay): CalendarItem[] {
 		const mapping = this.getMapping();
 		const sig = JSON.stringify(mapping);
 		if (sig !== this.mappingSig) {
@@ -92,7 +92,7 @@ export class FrontmatterScanner implements DataSource {
 		}
 
 		// Return cached sorted result when nothing changed and the span matches.
-		const span = `${dayNumber(first)}|${dayNumber(last)}`;
+		const span = `${first}|${last}`;
 		if (this.sortedItems !== null && span === this.sortedSpan) {
 			return this.sortedItems;
 		}
@@ -104,7 +104,7 @@ export class FrontmatterScanner implements DataSource {
 		// Ties break on path, then kind: the cache's insertion order shifts with every edit and reload,
 		// and packing keeps input order, so without this two same-day bars could swap lanes.
 		items.sort((a, b) =>
-			a.dateStart.getTime() - b.dateStart.getTime() ||
+			a.dateStart - b.dateStart ||
 			compareText(a.filePath, b.filePath) ||
 			compareText(a.kind, b.kind),
 		);

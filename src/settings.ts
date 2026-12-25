@@ -11,6 +11,7 @@ import { ListSuggest } from "./ListSuggest";
 import { TagPopover } from "./TagPopover";
 import { readVaultNames, type VaultNames } from "./vaultNames";
 import { resolveLucideIconId } from "./lucide-icons";
+import { today, yearOf } from "./utils/calendarDay";
 import { datePrefix } from "./utils/eventNotePath";
 import { FILENAME_TITLE, FONT_SOURCE_KEYS, PROPERTY_ROWS, readControl, readProperty, writeControl, writeProperty } from "./settingControls";
 
@@ -163,7 +164,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 
 	private renderTagChips(wrap: HTMLElement, names: VaultNames): void {
 		const { colorMap, iconMap } = this.plugin.settings;
-		const { items } = this.plugin.getCalendarData(new Date().getFullYear());
+		const { items } = this.plugin.getCalendarData(yearOf(today()));
 		const chips = tagChips(buildTagColorMap(items, colorMap), colorMap, iconMap, names.calendarTags);
 		for (const chip of chips) {
 			const button = this.tagChipButton(wrap, chip);
@@ -328,7 +329,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 				const settings = this.plugin.settings;
 				const line = setting.descEl.createDiv({ text: "New notes start with " });
 				const preview = line.createSpan({ cls: "lc-format-preview" });
-				const show = (format: string) => preview.setText(datePrefix(new Date(), { folder: "", format }));
+				const show = (format: string) => preview.setText(datePrefix(today(), { folder: "", format }));
 				show(settings.newEventDateFormat);
 				setting.addText((text) =>
 					text

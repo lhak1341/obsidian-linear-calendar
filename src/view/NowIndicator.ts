@@ -1,5 +1,6 @@
 import type { RowRef } from "./GridRenderer";
 import type { ResolvedRange } from "../utils/viewRange";
+import { today, type CalendarDay } from "../utils/calendarDay";
 
 /** Marks today's cell. Where today sits is the range's answer (`locate`); this only paints it. */
 export class NowIndicator {
@@ -21,7 +22,7 @@ export class NowIndicator {
 		}
 		this.clearMarks();
 
-		const showsToday = range.locate(new Date()) !== null;
+		const showsToday = range.locate(today()) !== null;
 		if (!showsToday) {
 			this.stopInterval();
 			return;
@@ -31,16 +32,16 @@ export class NowIndicator {
 		// always hold the latest render's, so it survives a rebuild between ticks.
 		this.intervalId ??= window.setInterval(() => {
 			this.clearMarks();
-			this.markToday(new Date());
+			this.markToday(today());
 		}, 3600_000);
 
 		this.rafId = window.requestAnimationFrame(() => {
 			this.rafId = null;
-			this.markToday(new Date());
+			this.markToday(today());
 		});
 	}
 
-	private markToday(date: Date): void {
+	private markToday(date: CalendarDay): void {
 		const position = this.range?.locate(date);
 		if (!position) return;
 		const rowRef = this.rowRefs[position.row];

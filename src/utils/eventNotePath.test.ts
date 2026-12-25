@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { datePrefix, fileBaseName, freePath, isEventNotePath, hasDatePrefix, stripDatePrefix, eventNoteConfig } from "./eventNotePath";
+import { day } from "../../test/day";
 
 const cfg = { folder: "Events", format: "YYYY-MM-DD" };
-const d = new Date(2026, 2, 1);
+const d = day("2026-03-01");
 
 describe("datePrefix", () => {
 	it("formats per cfg.format", () => {

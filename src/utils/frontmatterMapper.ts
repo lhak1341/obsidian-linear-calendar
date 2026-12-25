@@ -1,5 +1,5 @@
 import type { RawCalendarItem, ColumnMapping } from "../types";
-import { parseDateString } from "./dateUtils";
+import { parseDateString } from "./calendarDay";
 import { coerceTags } from "./frontmatterUtils";
 
 export interface MappedDisplayFields {
@@ -69,12 +69,12 @@ export function mapFrontmatterToItem(
 	if (startRaw === undefined) return null;
 
 	const dateStart = parseDateString(startRaw);
-	if (!dateStart) return null;
+	if (dateStart === null) return null;
 
 	const endRaw = frontmatter[mapping.endDateProp];
 	const parsedEnd = endRaw !== undefined ? parseDateString(endRaw) : null;
 	// An end before the start is bad data; treat it as a single-day item rather than drawing a bar in the wrong months.
-	const dateEnd = parsedEnd && parsedEnd >= dateStart ? parsedEnd : new Date(dateStart);
+	const dateEnd = parsedEnd !== null && parsedEnd >= dateStart ? parsedEnd : dateStart;
 
 	const titleRaw = frontmatter[mapping.titleProp];
 	const title =
@@ -123,7 +123,7 @@ export function deriveReminderItem(
 	if (remindRaw === undefined) return null;
 
 	const remindOn = parseDateString(remindRaw);
-	if (!remindOn) return null;
+	if (remindOn === null) return null;
 
 	return {
 		...item,

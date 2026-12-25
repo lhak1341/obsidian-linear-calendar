@@ -8,8 +8,10 @@ import type { DailyNotes } from "../DailyNotes";
 import { SettingsChanges } from "../SettingsChanges";
 import { settingsFromSaved } from "../savedSettings";
 import type { CalendarItem } from "../types";
+import { formatISODate, type CalendarDay } from "../utils/calendarDay";
 import { CalendarRenderer, type CalendarDeps } from "./CalendarRenderer";
 import { LinearCalendarView } from "./LinearCalendarView";
+import { RollingStrip } from "./RollingStrip";
 
 /**
  * The calendar as a user meets it: real renderers and layout over fake items, daily notes and
@@ -41,8 +43,8 @@ function setup(items: CalendarItem[], dailyNotes: Record<string, string> = {}) {
 	const settings = settingsFromSaved({ newEventFolder: "Events" });
 	const openLinkText = vi.fn(async (_path: string, _source: string, _newTab: boolean) => {});
 	const eventNotes = fakeEventNotes();
-	const dailyNoteAt = (y: number, m: number, d: number) => {
-		const path = vault.dailyNotes[[y, m + 1, d].map((n) => String(n).padStart(2, "0")).join("-")];
+	const dailyNoteAt = (at: CalendarDay) => {
+		const path = vault.dailyNotes[formatISODate(at)];
 		return path ? Object.assign(new TFile(), { path }) : undefined;
 	};
 	const deps: CalendarDeps = {
@@ -262,6 +264,37 @@ describe("repainting", () => {
 		settingsChanges.notify();
 		expect(barTitles()).toEqual(["Trip"]);
 		expect(dayCell("2026-03-10")).toBe(cell);
+	});
+});
+
+describe("a rolling strip", () => {
+	/** Mounts one and lists each range it reports, as local dates and times. */
+	function mount() {
+		const reported: string[] = [];
+		const local = (d: Date) => `${d.toDateString()} ${d.toTimeString().slice(0, 5)}`;
+		const strip = new RollingStrip(setup([]).deps, document.body.createDiv(), document.body.createDiv(), (start, end) => {
+			reported.push(`${local(start)} - ${local(end)}`);
+		});
+		close.push(() => strip.destroy());
+		return { strip, reported };
+	}
+
+	it("reports its first and last day to its host as local-midnight Dates", () => {
+		const { strip, reported } = mount();
+		strip.next();
+		expect(reported).toEqual([
+			"Mon Jun 15 2026 00:00 - Tue Jul 14 2026 00:00",
+			"Wed Jul 15 2026 00:00 - Thu Aug 13 2026 00:00",
+		]);
+	});
+
+	it("moves on by a day once midnight passes, and not before", () => {
+		const { reported } = mount();
+		vi.setSystemTime(new Date("2026-06-15T23:58:00"));
+		vi.advanceTimersByTime(60_000);
+		expect(reported).toHaveLength(1);
+		vi.advanceTimersByTime(60_000);
+		expect(reported.slice(1)).toEqual(["Tue Jun 16 2026 00:00 - Wed Jul 15 2026 00:00"]);
 	});
 });
 

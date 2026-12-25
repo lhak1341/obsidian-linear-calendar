@@ -3,6 +3,7 @@ import { VIEW_TYPE_LINEAR_CALENDAR } from "../constants";
 import { CreateEventModal } from "../CreateEventModal";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
+import { today, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { restoreViewState, type ViewState } from "../utils/viewState";
 
 /**
@@ -30,7 +31,7 @@ export class LinearCalendarView extends ItemView {
 
 	constructor(leaf: WorkspaceLeaf, private deps: CalendarDeps) {
 		super(leaf);
-		this.currentYear = new Date().getFullYear();
+		this.currentYear = yearOf(today());
 	}
 
 	getViewType(): string {
@@ -62,8 +63,8 @@ export class LinearCalendarView extends ItemView {
 			config: () => this.renderConfig(),
 			hiddenCategories: this.hiddenCategories,
 			afterRender: () => this.applyFonts(),
-			onDayDblClick: (y, m, d) => this.createNoteForDate(y, m, d),
-			onDayContextMenu: (y, m, d, e) => this.showDayContextMenu(y, m, d, e),
+			onDayDblClick: (day) => this.createNoteForDate(day),
+			onDayContextMenu: (day, event) => this.showDayContextMenu(day, event),
 		});
 
 		this.registerDomEvent(scrollWrapper, "wheel", (evt: WheelEvent) => {
@@ -169,7 +170,7 @@ export class LinearCalendarView extends ItemView {
 	}
 
 	private goToToday(): void {
-		this.currentYear = new Date().getFullYear();
+		this.currentYear = yearOf(today());
 		this.renderCalendar();
 		this.scrollToNow();
 	}
@@ -187,16 +188,16 @@ export class LinearCalendarView extends ItemView {
 		};
 	}
 
-	private showDayContextMenu(year: number, month: number, day: number, event: MouseEvent): void {
+	private showDayContextMenu(day: CalendarDay, event: MouseEvent): void {
 		const menu = new Menu();
 		const { dailyNotes, eventNotes, getSettings } = this.deps;
-		if (!dailyNotes.get(year, month, day)) {
+		if (!dailyNotes.get(day)) {
 			menu.addItem((item) =>
 				item.setTitle("Create daily note")
 					.setIcon("file-plus")
 					.onClick(async () => {
 						try {
-							const file = await dailyNotes.create(year, month, day);
+							const file = await dailyNotes.create(day);
 							await this.app.workspace.openLinkText(file.path, "", false);
 						} catch (err) {
 							console.error("[linear-calendar] create daily note failed:", err);
@@ -208,7 +209,7 @@ export class LinearCalendarView extends ItemView {
 		menu.addItem((item) =>
 			item.setTitle("Create event")
 				.setIcon("calendar-plus")
-				.onClick(() => new CreateEventModal(this.app, eventNotes, getSettings(), new Date(year, month, day)).open())
+				.onClick(() => new CreateEventModal(this.app, eventNotes, getSettings(), day).open())
 		);
 		menu.showAtMouseEvent(event);
 	}
@@ -237,8 +238,8 @@ export class LinearCalendarView extends ItemView {
 		}
 	}
 
-	private createNoteForDate(year: number, month: number, day: number): void {
-		void this.deps.eventNotes.create(new Date(year, month, day), { openAfterCreate: true });
+	private createNoteForDate(day: CalendarDay): void {
+		void this.deps.eventNotes.create(day, { openAfterCreate: true });
 	}
 
 	private scrollToNow(): void {

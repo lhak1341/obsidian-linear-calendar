@@ -6,7 +6,7 @@ import { formatTagLabel } from "./utils/tagUtils";
 import { readEventFields } from "./eventFields";
 import { buildEventFields, emptyFormState, formStateFromFields } from "./eventForm";
 import type { EventFormState, RemindUnit } from "./eventForm";
-import { parseDateString } from "./utils/dateUtils";
+import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
 import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
 
 export class CreateEventModal extends Modal {
@@ -18,7 +18,7 @@ export class CreateEventModal extends Modal {
 		app: App,
 		private eventNotes: EventNotes,
 		private settings: PluginSettings,
-		initialDate: Date = new Date(),
+		initialDate: CalendarDay = today(),
 		private editFilePath?: string,
 	) {
 		super(app);
@@ -217,7 +217,7 @@ export class CreateEventModal extends Modal {
 			return;
 		}
 		const date = parseDateString(this.form.dateStr);
-		if (!date) {
+		if (date === null) {
 			this.filenamePreviewEl.setText("");
 			return;
 		}

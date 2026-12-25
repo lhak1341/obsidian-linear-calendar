@@ -1,12 +1,12 @@
 import { describeItem } from "../utils/calendarItems";
 import type { BarInfo } from "./BarRenderer";
 import { hueColour } from "../constants";
-import { formatDayLabel } from "../utils/dateUtils";
+import { formatDayLabel, type CalendarDay } from "../utils/calendarDay";
 
 /** What a hovered grid element stands for, looked up by element. */
 export interface TooltipSources {
 	bar: (el: HTMLElement) => BarInfo | undefined;
-	day: (el: HTMLElement) => Date | undefined;
+	day: (el: HTMLElement) => CalendarDay | undefined;
 }
 
 /** The stylesheet decides when a calendar is narrow and says so in `--lc-narrow`. */
@@ -36,7 +36,7 @@ export class Tooltip {
 				return;
 			}
 			const day = sources.day(target);
-			if (day && isNarrow(target)) this.showText(formatDayLabel(day), evt);
+			if (day !== undefined && isNarrow(target)) this.showText(formatDayLabel(day), evt);
 		}, true);
 
 		container.addEventListener("mousemove", (evt) => {

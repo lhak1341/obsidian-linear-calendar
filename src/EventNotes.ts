@@ -5,7 +5,7 @@ interface TemplaterPlugin {
 }
 type AppWithPlugins = App & { plugins?: { getPlugin(id: string): TemplaterPlugin | null } };
 import type { PluginSettings } from "./types";
-import { parseDateString, formatISODate, carryDateForward } from "./utils/dateUtils";
+import { parseDateString, formatISODate, carryDateForward, type CalendarDay } from "./utils/calendarDay";
 import { applyFields, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
 import {
 	datePrefix, eventNoteConfig, fileBaseName, freePath, hasDatePrefix, isEventNotePath, stripDatePrefix,
@@ -32,13 +32,13 @@ export interface CreateOptions extends EventFields {
  */
 export interface EventNotes {
 	/** Creates a note dated `date`. Omitted fields are left as the template (if any) set them. */
-	create(date: Date, options: CreateOptions): Promise<boolean>;
+	create(date: CalendarDay, options: CreateOptions): Promise<boolean>;
 	/** Rewrites an existing note's mapped fields in place (no rename, no move). Unlike `create`,
 	 *  an omitted field is cleared — the modal always submits its full current state. */
-	update(filePath: string, date: Date, fields: EventFields): Promise<boolean>;
+	update(filePath: string, date: CalendarDay, fields: EventFields): Promise<boolean>;
 	/** Applies a drag: writes the new span, carries the reminder forward by the same interval,
 	 *  and renames the note when its filename carries the old date prefix. */
-	move(filePath: string, oldStart: Date, newStart: Date, newEnd: Date): Promise<boolean>;
+	move(filePath: string, oldStart: CalendarDay, newStart: CalendarDay, newEnd: CalendarDay): Promise<boolean>;
 	/** Promotes a reminder ghost into a real note: duplicates the source note at `filePath` onto
 	 *  the reminder's date, carries the reminder forward by the same interval, and clears the
 	 *  source note's reminder field. Fails if the source note has no valid start/remind dates.
@@ -60,7 +60,7 @@ export class ObsidianEventNotes implements EventNotes {
 		private getSettings: () => PluginSettings,
 	) {}
 
-	async create(date: Date, options: CreateOptions): Promise<boolean> {
+	async create(date: CalendarDay, options: CreateOptions): Promise<boolean> {
 		try {
 			const settings = this.getSettings();
 			const mapping = settings.defaultMapping;
@@ -107,7 +107,7 @@ export class ObsidianEventNotes implements EventNotes {
 		}
 	}
 
-	async update(filePath: string, date: Date, fields: EventFields): Promise<boolean> {
+	async update(filePath: string, date: CalendarDay, fields: EventFields): Promise<boolean> {
 		try {
 			const file = this.requireFile(filePath);
 			const mapping = this.getSettings().defaultMapping;
@@ -118,7 +118,7 @@ export class ObsidianEventNotes implements EventNotes {
 		}
 	}
 
-	async move(filePath: string, oldStart: Date, newStart: Date, newEnd: Date): Promise<boolean> {
+	async move(filePath: string, oldStart: CalendarDay, newStart: CalendarDay, newEnd: CalendarDay): Promise<boolean> {
 		try {
 			const file = this.requireFile(filePath);
 			const settings = this.getSettings();
@@ -126,12 +126,12 @@ export class ObsidianEventNotes implements EventNotes {
 
 			await this.write(file, (fm) => {
 				fm[mapping.startDateProp] = formatISODate(newStart);
-				if (formatISODate(newStart) !== formatISODate(newEnd) || fm[mapping.endDateProp]) {
+				if (newStart !== newEnd || fm[mapping.endDateProp]) {
 					fm[mapping.endDateProp] = formatISODate(newEnd);
 				}
 				if (mapping.remindProp) {
 					const oldRemindOn = parseDateString(fm[mapping.remindProp]);
-					if (oldRemindOn) {
+					if (oldRemindOn !== null) {
 						fm[mapping.remindProp] = formatISODate(carryDateForward(oldStart, oldRemindOn, newStart));
 					}
 				}
@@ -160,7 +160,7 @@ export class ObsidianEventNotes implements EventNotes {
 
 			const { date: oldDateStart, fields: read } = readEventFields(fm, mapping);
 			const oldRemindOn = read.remindOn;
-			if (!oldDateStart || !oldRemindOn) {
+			if (oldDateStart === null || oldRemindOn === undefined) {
 				throw new Error("source note has no valid start/remind date");
 			}
 
@@ -241,7 +241,7 @@ export class ObsidianEventNotes implements EventNotes {
 	 * notes in the event folder whose filename already starts with the old date prefix — that
 	 * dual match distinguishes a note created by that flow from one that merely sits there.
 	 */
-	private async renameForNewDate(file: TFile, cfg: EventNoteConfig, oldStart: Date, newStart: Date): Promise<void> {
+	private async renameForNewDate(file: TFile, cfg: EventNoteConfig, oldStart: CalendarDay, newStart: CalendarDay): Promise<void> {
 		if (!file.parent || !isEventNotePath(file.path, cfg)) return;
 
 		const oldPrefix = datePrefix(oldStart, cfg);

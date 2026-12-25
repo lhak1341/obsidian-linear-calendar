@@ -6,7 +6,7 @@ export type ViewState = {
 	rowHeight: number;
 };
 
-/** Years below 100 would be read by `new Date(year, …)` as 19xx. */
+/** A year outside these is a corrupt payload, not one a user paged to. */
 const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
 /** The density slider's range. */

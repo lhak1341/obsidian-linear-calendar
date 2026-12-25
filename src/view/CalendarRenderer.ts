@@ -4,6 +4,7 @@ import type { DataSource } from "../data/DataSource";
 import type { DailyNotes } from "../DailyNotes";
 import type { EventNotes } from "../EventNotes";
 import type { SettingsChanges } from "../SettingsChanges";
+import type { CalendarDay } from "../utils/calendarDay";
 import { buildTagColorMap } from "../utils/colorUtils";
 import { toggleCategory, visibleItems } from "../utils/category";
 import { resolveRange, type ResolvedRange, type ViewRange } from "../utils/viewRange";
@@ -43,13 +44,13 @@ export interface CalendarHost {
 	hiddenCategories: Set<string>;
 	/** Runs after each full render, never after a bars-only repaint. */
 	afterRender?: () => void;
-	onDayDblClick?: (y: number, m: number, d: number) => void;
-	onDayContextMenu?: (y: number, m: number, d: number, e: MouseEvent) => void;
+	onDayDblClick?: (day: CalendarDay) => void;
+	onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
 }
 
 interface CalendarRendererCallbacks extends CalendarInteractions {
-	onDayDblClick?: (y: number, m: number, d: number) => void;
-	onDayContextMenu?: (y: number, m: number, d: number, e: MouseEvent) => void;
+	onDayDblClick?: (day: CalendarDay) => void;
+	onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
 }
 
 /**
@@ -116,10 +117,10 @@ export class CalendarRenderer {
 
 		const rowRefs = this.gridRenderer.render({
 			range,
-			dailyNoteAt: (y, m, d) => this.dailyNotes.get(y, m, d), dailyNoteColor, dailyNoteStyle, japaneseWeekdayLabels,
+			dailyNoteAt: (day) => this.dailyNotes.get(day), dailyNoteColor, dailyNoteStyle, japaneseWeekdayLabels,
 			callbacks: {
-				onDayClick: (y, m, d) => {
-					const file = this.dailyNotes.get(y, m, d);
+				onDayClick: (day) => {
+					const file = this.dailyNotes.get(day);
 					if (file) void this.app.workspace.openLinkText(file.path, "", false);
 				},
 				onDayDblClick: this.callbacks.onDayDblClick,

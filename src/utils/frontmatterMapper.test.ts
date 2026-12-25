@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { mapFrontmatterToItem, deriveReminderItem, extractDisplayFields, hasGateTag } from "./frontmatterMapper";
 import type { ColumnMapping, RawCalendarItem } from "../types";
+import { day } from "../../test/day";
 
 const mapping: ColumnMapping = {
 	titleProp: "title",
@@ -61,18 +62,39 @@ describe("mapFrontmatterToItem — gating", () => {
 describe("mapFrontmatterToItem — dates", () => {
 	it("defaults dateEnd to dateStart when end prop absent", () => {
 		const item = map({ start: "2024-03-10", tags: ["linear-calendar"] });
-		expect(item?.dateStart).toEqual(new Date(2024, 2, 10));
-		expect(item?.dateEnd).toEqual(new Date(2024, 2, 10));
+		expect(item?.dateStart).toEqual(day("2024-03-10"));
+		expect(item?.dateEnd).toEqual(day("2024-03-10"));
 	});
 
 	it("defaults dateEnd to dateStart when end date is unparseable", () => {
 		const item = map({ start: "2024-03-10", end: "garbage", tags: ["linear-calendar"] });
-		expect(item?.dateEnd).toEqual(new Date(2024, 2, 10));
+		expect(item?.dateEnd).toEqual(day("2024-03-10"));
 	});
 
 	it("uses parsed end date when present", () => {
 		const item = map({ start: "2024-03-10", end: "2024-03-15", tags: ["linear-calendar"] });
-		expect(item?.dateEnd).toEqual(new Date(2024, 2, 15));
+		expect(item?.dateEnd).toEqual(day("2024-03-15"));
+	});
+});
+
+describe("mapFrontmatterToItem — unusual dates", () => {
+	const tags = ["linear-calendar"];
+
+	it("draws nothing for a start that is not a real year-month-day", () => {
+		for (const start of [2026, "2026-03", "2026-02-30", "March 1, 2026"]) expect(map({ start, tags })).toBeNull();
+	});
+
+	it("takes the day of a start and end as written, whatever the time and zone", () => {
+		const item = map({ start: "2026-03-01T23:30:00Z", end: "2026-03-02T00:30:00+14:00", tags });
+		expect([item?.dateStart, item?.dateEnd]).toEqual([day("2026-03-01"), day("2026-03-02")]);
+	});
+
+	// 1970-01-01 is day 0, which is falsy.
+	it("draws a note that starts, ends or reminds on 1970-01-01", () => {
+		expect(map({ start: "1970-01-01", tags })?.dateStart).toBe(day("1970-01-01"));
+		const item = map({ start: "1969-12-30", end: "1970-01-01", tags });
+		expect(item?.dateEnd).toBe(day("1970-01-01"));
+		expect(item && deriveReminderItem(item, { remindon: "1970-01-01" }, mapping)?.dateStart).toBe(day("1970-01-01"));
 	});
 });
 
@@ -212,8 +234,8 @@ describe("deriveReminderItem", () => {
 		kind: "event",
 		filePath: "note.md",
 		title: "Cleaning AC",
-		dateStart: new Date(2026, 7, 21),
-		dateEnd: new Date(2026, 7, 21),
+		dateStart: day("2026-08-21"),
+		dateEnd: day("2026-08-21"),
 		tags: ["linear-calendar/chores"],
 		icon: "wind",
 	};
@@ -232,8 +254,8 @@ describe("deriveReminderItem", () => {
 
 	it("derives a ghost item at the remindOn date, single-day, kind reminder", () => {
 		const ghost = deriveReminderItem(baseItem, { remindon: "2026-12-21" }, mapping);
-		expect(ghost?.dateStart).toEqual(new Date(2026, 11, 21));
-		expect(ghost?.dateEnd).toEqual(new Date(2026, 11, 21));
+		expect(ghost?.dateStart).toEqual(day("2026-12-21"));
+		expect(ghost?.dateEnd).toEqual(day("2026-12-21"));
 		expect(ghost?.kind).toBe("reminder");
 	});
 

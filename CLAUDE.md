@@ -4,8 +4,8 @@ Horizontal year-at-a-glance timeline rendered from note frontmatter. House conve
 (bun, script contract, ESLint, Obsidian API/CSS gotchas) live in the `obsidian-plugin-dev`
 skill — only repo-specific facts below.
 
-`main.ts`'s two exported entry points are consumed by `obsidian-lhak-dashboard` at runtime;
-signature changes need coordinating both repos. See `src/CLAUDE.md` for that contract and
+`main.ts`'s `mountRollingStrip` is called by `obsidian-lhak-dashboard` at runtime;
+a signature change needs coordinating both repos. See `src/CLAUDE.md` for that contract and
 other src-root-level gotchas (icons, settings, note creation).
 
 `bun run check` = typecheck + lint + test, and is what `deploy`, CI (`ci.yml`, on push/PR)

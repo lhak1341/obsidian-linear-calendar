@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ColumnMapping } from "./types";
 import { applyFields, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
+import { day } from "../test/day";
 
 const mapping: ColumnMapping = {
 	titleProp: "title",
@@ -12,30 +13,36 @@ const mapping: ColumnMapping = {
 	remindProp: "remindOn",
 };
 
-const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 
 const full: EventFields = {
 	title: "Talk",
 	tag: "linear-calendar/work",
 	anniversary: true,
 	icon: "mic",
-	dateEnd: d(2026, 3, 3),
+	dateEnd: day("2026-03-03"),
 	description: "Keynote",
-	remindOn: d(2026, 2, 25),
+	remindOn: day("2026-02-25"),
 };
 
 describe("readEventFields", () => {
 	it.each(["merge", "replace"] as const)("reads back what applyFields wrote (%s)", (mode) => {
 		const fm: Frontmatter = {};
-		applyFields(fm, mapping, d(2026, 3, 1), full, mode);
-		expect(readEventFields(fm, mapping)).toEqual({ date: d(2026, 3, 1), fields: full });
+		applyFields(fm, mapping, day("2026-03-01"), full, mode);
+		expect(readEventFields(fm, mapping)).toEqual({ date: day("2026-03-01"), fields: full });
+	});
+
+	it("reads back 1970-01-01, which is day 0", () => {
+		const fm: Frontmatter = {};
+		const epoch = day("1970-01-01");
+		applyFields(fm, mapping, epoch, { dateEnd: epoch, remindOn: epoch }, "replace");
+		expect(readEventFields(fm, mapping)).toMatchObject({ date: epoch, fields: { dateEnd: epoch, remindOn: epoch } });
 	});
 
 	it("reads an empty submission as no optional fields", () => {
 		const fm: Frontmatter = {};
-		applyFields(fm, mapping, d(2026, 3, 1), {}, "replace");
+		applyFields(fm, mapping, day("2026-03-01"), {}, "replace");
 		expect(readEventFields(fm, mapping)).toEqual({
-			date: d(2026, 3, 1),
+			date: day("2026-03-01"),
 			fields: { anniversary: false },
 		});
 	});

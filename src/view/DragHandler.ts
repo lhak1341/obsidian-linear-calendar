@@ -1,6 +1,7 @@
 import type { RowRef } from "./GridRenderer";
 import { gridArea, isOneDay, type BarLayout, type RowSegment } from "../utils/barLayout";
 import { startDragSession, type DragMode, type DragSession, type DragSpan } from "../utils/dragSession";
+import type { CalendarDay } from "../utils/calendarDay";
 import type { DropCommitFn } from "../types";
 
 /** What one `BarRenderer.render` pass hands every bar it attaches: the rendered rows and the bar layout drags are previewed against. */
@@ -16,7 +17,7 @@ interface DragContext {
 	barHue: string;
 	barLabel: string;
 	filePath: string;
-	originalStart: Date;
+	originalStart: CalendarDay;
 	/** The range row the dragged bar's own slice is in. */
 	homeRow: number;
 	scene: DragScene;
@@ -78,7 +79,7 @@ export class DragHandler {
 			barHue: barEl.style.getPropertyValue("--lc-hue"),
 			barLabel: segment.item.title,
 			filePath: segment.item.filePath,
-			originalStart: new Date(dateStart),
+			originalStart: dateStart,
 			homeRow: segment.row,
 			scene,
 			mode,

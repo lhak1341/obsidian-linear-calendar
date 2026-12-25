@@ -1,19 +1,17 @@
 import type { CalendarItem, RawCalendarItem } from "../types";
-import { dayNumber, formatDateRange, projectAnniversaryDates } from "./dateUtils";
+import { formatDateRange, projectAnniversaryDates, yearOf, type CalendarDay } from "./calendarDay";
 import { formatTagLabel } from "./tagUtils";
 
 /**
  * Turns the notes' raw items into the items touching the calendar days `first`..`last`
- * (inclusive; time of day ignored), each with its own span, never cut to the requested one.
+ * (inclusive), each with its own span, never cut to the requested one.
  * An anniversary note yields one copy per year whose copy touches the span: its origin year
  * as an `event`, later years as `recurrence`s with `originYear`. So a note across New
  * Year shows its tail in January as well as its next start in December. Reminder ghosts and
  * plain events pass through when they touch the span.
  */
-export function expandForSpan(rawItems: RawCalendarItem[], first: Date, last: Date): CalendarItem[] {
-	const from = dayNumber(first);
-	const to = dayNumber(last);
-	const touches = (start: Date, end: Date) => dayNumber(end) >= from && dayNumber(start) <= to;
+export function expandForSpan(rawItems: RawCalendarItem[], first: CalendarDay, last: CalendarDay): CalendarItem[] {
+	const touches = (start: CalendarDay, end: CalendarDay) => end >= first && start <= last;
 	const items: CalendarItem[] = [];
 
 	for (const raw of rawItems) {
@@ -23,11 +21,11 @@ export function expandForSpan(rawItems: RawCalendarItem[], first: Date, last: Da
 			continue;
 		}
 
-		const originYear = raw.dateStart.getFullYear();
+		const originYear = yearOf(raw.dateStart);
 		// A copy started up to the note's own year spread earlier can still reach `first`; one more
-		// year covers a Feb 29 start projecting to Mar 1. Copies that miss the span are dropped below.
-		const spread = raw.dateEnd.getFullYear() - originYear + 1;
-		for (let year = Math.max(originYear, first.getFullYear() - spread); year <= last.getFullYear(); year++) {
+		// year covers a span over a leap day, whose copies end a date later in other years. Copies that miss the span are dropped below.
+		const spread = yearOf(raw.dateEnd) - originYear + 1;
+		for (let year = Math.max(originYear, yearOf(first) - spread); year <= yearOf(last); year++) {
 			if (year === originYear) {
 				if (touches(raw.dateStart, raw.dateEnd)) items.push(base);
 				continue;
@@ -42,7 +40,7 @@ export function expandForSpan(rawItems: RawCalendarItem[], first: Date, last: Da
 
 /** Years elapsed since the note's own date, for a projected `recurrence`; undefined for other kinds. */
 export function ageOn(item: CalendarItem): number | undefined {
-	return item.kind === "recurrence" ? item.dateStart.getFullYear() - item.originYear : undefined;
+	return item.kind === "recurrence" ? yearOf(item.dateStart) - item.originYear : undefined;
 }
 
 /** Tag of the notes whose recurrences show their age ("Turns N"). */

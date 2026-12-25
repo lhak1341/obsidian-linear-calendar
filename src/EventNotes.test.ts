@@ -3,6 +3,7 @@ import { TFile, TFolder } from "obsidian";
 import type { App } from "obsidian";
 import type { PluginSettings } from "./types";
 import { ObsidianEventNotes } from "./EventNotes";
+import { day } from "../test/day";
 
 type Fm = Record<string, unknown>;
 
@@ -118,7 +119,6 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 
 describe("move", () => {
 	it("carries the reminder forward by the same interval the event moved", async () => {
@@ -126,7 +126,7 @@ describe("move", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01", remindOn: "2026-02-25" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Events/2026-03-01 Talk.md", d(2026, 3, 1), d(2026, 3, 11), d(2026, 3, 11));
+		await notes.move("Events/2026-03-01 Talk.md", day("2026-03-01"), day("2026-03-11"), day("2026-03-11"));
 
 		const fm = v.disk.get("Events/2026-03-11 Talk.md")!;
 		expect(fm.dateStart).toBe("2026-03-11");
@@ -134,12 +134,22 @@ describe("move", () => {
 		expect(fm.remindOn).toBe("2026-03-07");
 	});
 
+	it("carries a reminder that sits on 1970-01-01, which is day 0", async () => {
+		const v = makeVault();
+		v.addFile("Archive/note.md", { dateStart: "1969-12-30", remindOn: "1970-01-01" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		await notes.move("Archive/note.md", day("1969-12-30"), day("1969-12-31"), day("1969-12-31"));
+
+		expect(v.disk.get("Archive/note.md")!.remindOn).toBe("1970-01-02");
+	});
+
 	it("leaves dateEnd unwritten for a single-day event that had none", async () => {
 		const v = makeVault();
 		v.addFile("Archive/note.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Archive/note.md", d(2026, 3, 1), d(2026, 3, 2), d(2026, 3, 2));
+		await notes.move("Archive/note.md", day("2026-03-01"), day("2026-03-02"), day("2026-03-02"));
 
 		const fm = v.disk.get("Archive/note.md")!;
 		expect(fm.dateStart).toBe("2026-03-02");
@@ -151,7 +161,7 @@ describe("move", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Events/2026-03-01 Talk.md", d(2026, 3, 1), d(2026, 3, 4), d(2026, 3, 4));
+		await notes.move("Events/2026-03-01 Talk.md", day("2026-03-01"), day("2026-03-04"), day("2026-03-04"));
 
 		expect(v.renameFile).toHaveBeenCalledOnce();
 		expect(v.renameFile.mock.calls[0][1]).toBe("Events/2026-03-04 Talk.md");
@@ -163,7 +173,7 @@ describe("move", () => {
 		v.addFile("Events/2026-03-04 Talk.md", { dateStart: "2026-03-04" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Events/2026-03-01 Talk.md", d(2026, 3, 1), d(2026, 3, 4), d(2026, 3, 4));
+		await notes.move("Events/2026-03-01 Talk.md", day("2026-03-01"), day("2026-03-04"), day("2026-03-04"));
 
 		expect(v.renameFile.mock.calls[0][1]).toBe("Events/2026-03-04 Talk 1.md");
 	});
@@ -173,7 +183,7 @@ describe("move", () => {
 		v.addFile("Archive/2026-03-01 Talk.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Archive/2026-03-01 Talk.md", d(2026, 3, 1), d(2026, 3, 4), d(2026, 3, 4));
+		await notes.move("Archive/2026-03-01 Talk.md", day("2026-03-01"), day("2026-03-04"), day("2026-03-04"));
 
 		expect(v.renameFile).not.toHaveBeenCalled();
 	});
@@ -183,7 +193,7 @@ describe("move", () => {
 		v.addFile("Events/Talk.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Events/Talk.md", d(2026, 3, 1), d(2026, 3, 4), d(2026, 3, 4));
+		await notes.move("Events/Talk.md", day("2026-03-01"), day("2026-03-04"), day("2026-03-04"));
 
 		expect(v.renameFile).not.toHaveBeenCalled();
 	});
@@ -193,7 +203,7 @@ describe("move", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.move("Events/2026-03-01 Talk.md", d(2026, 3, 1), d(2026, 3, 4), d(2026, 3, 4));
+		await notes.move("Events/2026-03-01 Talk.md", day("2026-03-01"), day("2026-03-04"), day("2026-03-04"));
 		v.log.push("resolved");
 
 		expect(v.log).toEqual([
@@ -211,7 +221,7 @@ describe("move", () => {
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
 		let settled = false;
-		const p = notes.move("Archive/note.md", d(2026, 3, 1), d(2026, 3, 2), d(2026, 3, 2)).then((ok) => { settled = ok; });
+		const p = notes.move("Archive/note.md", day("2026-03-01"), day("2026-03-02"), day("2026-03-02")).then((ok) => { settled = ok; });
 		await vi.advanceTimersByTimeAsync(1999);
 		expect(settled).toBe(false);
 		await vi.advanceTimersByTimeAsync(1);
@@ -224,7 +234,7 @@ describe("move", () => {
 		const v = makeVault();
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		expect(await notes.move("Nope.md", d(2026, 3, 1), d(2026, 3, 2), d(2026, 3, 2))).toBe(false);
+		expect(await notes.move("Nope.md", day("2026-03-01"), day("2026-03-02"), day("2026-03-02"))).toBe(false);
 	});
 });
 
@@ -233,14 +243,14 @@ describe("create", () => {
 		const v = makeVault();
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		const ok = await notes.create(d(2026, 3, 1), {
+		const ok = await notes.create(day("2026-03-01"), {
 			title: "Talk: Q&A",
 			tag: "linear-calendar/work",
 			icon: " mic ",
 			description: "  hello ",
 			anniversary: true,
-			dateEnd: d(2026, 3, 3),
-			remindOn: d(2026, 3, 8),
+			dateEnd: day("2026-03-03"),
+			remindOn: day("2026-03-08"),
 			openAfterCreate: false,
 		});
 
@@ -261,7 +271,7 @@ describe("create", () => {
 		const v = makeVault();
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.create(d(2026, 3, 1), { title: "Talk", openAfterCreate: true });
+		await notes.create(day("2026-03-01"), { title: "Talk", openAfterCreate: true });
 
 		expect(v.openLinkText).toHaveBeenCalledWith("Events/2026-03-01 Talk.md", "", false);
 	});
@@ -271,7 +281,7 @@ describe("create", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01" });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.create(d(2026, 3, 1), { title: "Talk", openAfterCreate: false });
+		await notes.create(day("2026-03-01"), { title: "Talk", openAfterCreate: false });
 
 		expect(v.disk.has("Events/2026-03-01 Talk 1.md")).toBe(true);
 	});
@@ -281,7 +291,7 @@ describe("create", () => {
 		v.addFile("Templates/Event.md");
 		const notes = new ObsidianEventNotes(v.app, () => makeSettings({ newEventTemplate: "Templates/Event" }));
 
-		await notes.create(d(2026, 3, 1), { title: "Talk", tag: "linear-calendar/work", openAfterCreate: false });
+		await notes.create(day("2026-03-01"), { title: "Talk", tag: "linear-calendar/work", openAfterCreate: false });
 
 		const fm = v.disk.get("Events/2026-03-01 Talk.md")!;
 		expect(fm.icon).toBe("star");
@@ -293,7 +303,7 @@ describe("create", () => {
 		v.addFile("Templates/Event.md");
 		const notes = new ObsidianEventNotes(v.app, () => makeSettings({ newEventTemplate: "Templates/Event" }));
 
-		const ok = await notes.create(d(2026, 3, 1), { title: "Talk", openAfterCreate: false });
+		const ok = await notes.create(day("2026-03-01"), { title: "Talk", openAfterCreate: false });
 
 		expect(ok).toBe(false);
 		expect(v.trashFile).toHaveBeenCalledOnce();
@@ -303,7 +313,7 @@ describe("create", () => {
 		const v = makeVault();
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.create(d(2026, 3, 1), { title: "Talk", openAfterCreate: false });
+		await notes.create(day("2026-03-01"), { title: "Talk", openAfterCreate: false });
 		v.log.push("resolved");
 
 		expect(v.log.slice(-2)).toEqual(["cache Events/2026-03-01 Talk.md", "resolved"]);
@@ -324,7 +334,7 @@ describe("update", () => {
 		});
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.update("Events/2026-03-01 Talk.md", d(2026, 3, 2), { tag: "linear-calendar/home" });
+		await notes.update("Events/2026-03-01 Talk.md", day("2026-03-02"), { tag: "linear-calendar/home" });
 
 		expect(v.disk.get("Events/2026-03-01 Talk.md")).toEqual({
 			dateStart: "2026-03-02",
@@ -341,7 +351,7 @@ describe("settle", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01", tags: ["linear-calendar"] });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.update("Events/2026-03-01 Talk.md", d(2026, 3, 1), { description: "new", tag: "linear-calendar" });
+		await notes.update("Events/2026-03-01 Talk.md", day("2026-03-01"), { description: "new", tag: "linear-calendar" });
 		v.log.push("resolved");
 
 		expect(v.log.slice(-2)).toEqual(["cache Events/2026-03-01 Talk.md", "resolved"]);
@@ -353,7 +363,7 @@ describe("settle", () => {
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01", remindOn: "2026-03-05", tags: ["linear-calendar"] });
 		const notes = new ObsidianEventNotes(v.app, makeSettings);
 
-		await notes.update("Events/2026-03-01 Talk.md", d(2026, 3, 1), {});
+		await notes.update("Events/2026-03-01 Talk.md", day("2026-03-01"), {});
 
 		expect("remindOn" in v.cache.get("Events/2026-03-01 Talk.md")!).toBe(false);
 	});
@@ -378,6 +388,16 @@ describe("promoteReminder", () => {
 		expect(promoted.tags).toEqual(["linear-calendar/work"]);
 		expect("remindOn" in v.disk.get("Events/2026-03-01 Talk.md")!).toBe(false);
 		expect(v.openLinkText).not.toHaveBeenCalled();
+	});
+
+	it("promotes a note dated 1970-01-01, and one reminding then: day 0", async () => {
+		const v = makeVault();
+		v.addFile("Events/from.md", { dateStart: "1970-01-01", remindOn: "1970-01-03" });
+		v.addFile("Events/onto.md", { dateStart: "1969-12-30", remindOn: "1970-01-01" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		expect(await notes.promoteReminder("Events/from.md")).toBe(true);
+		expect(await notes.promoteReminder("Events/onto.md")).toBe(true);
 	});
 
 	it("titles the new note from the frontmatter title, not the filename, when the mapping has one", async () => {

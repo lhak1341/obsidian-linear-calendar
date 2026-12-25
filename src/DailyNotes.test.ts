@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { TFile, TFolder } from "obsidian";
 import type { App, Component, TAbstractFile } from "obsidian";
 import { DailyNotes } from "./DailyNotes";
+import { day } from "../test/day";
 
 type Handler = (file: TAbstractFile, oldPath?: string) => void;
 
@@ -81,19 +82,19 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("DailyNotes.get", () => {
-	it("finds a note by 0-based month in a nested folder", () => {
+	it("finds a note by its day in a nested folder", () => {
 		const note = makeFile("Journal/2026/2026-03-05.md");
 		const root = makeFolder("/", [makeFolder("Journal", [makeFolder("Journal/2026", [note])])]);
 		const { notes } = makeEnv(root, { folder: "Journal", format: "YYYY-MM-DD" });
-		expect(notes.get(2026, 2, 5)).toBe(note);
-		expect(notes.get(2026, 2, 6)).toBeUndefined();
+		expect(notes.get(day("2026-03-05"))).toBe(note);
+		expect(notes.get(day("2026-03-06"))).toBeUndefined();
 	});
 
 	it("honours a custom filename format", () => {
 		const note = makeFile("Daily/20261020.md");
 		const root = makeFolder("/", [makeFolder("Daily", [note])]);
 		const { notes } = makeEnv(root, { folder: "Daily", format: "YYYYMMDD" });
-		expect(notes.get(2026, 9, 20)).toBe(note);
+		expect(notes.get(day("2026-10-20"))).toBe(note);
 	});
 
 	it("ignores non-matching basenames and non-markdown files", () => {
@@ -103,19 +104,19 @@ describe("DailyNotes.get", () => {
 			makeFile("notes.md"),
 		]);
 		const { notes } = makeEnv(root, { folder: "", format: "YYYY-MM-DD" });
-		expect(notes.get(2026, 2, 5)).toBeUndefined();
-		expect(notes.get(2026, 2, 6)).toBeUndefined();
+		expect(notes.get(day("2026-03-05"))).toBeUndefined();
+		expect(notes.get(day("2026-03-06"))).toBeUndefined();
 	});
 
 	it("reads the vault root when no folder is set", () => {
 		const note = makeFile("2026-03-05.md");
 		const { notes } = makeEnv(makeFolder("/", [note]), { folder: "", format: "YYYY-MM-DD" });
-		expect(notes.get(2026, 2, 5)).toBe(note);
+		expect(notes.get(day("2026-03-05"))).toBe(note);
 	});
 
 	it("returns nothing when the configured folder does not exist", () => {
 		const { notes } = makeEnv(makeFolder("/", [makeFile("2026-03-05.md")]), { folder: "Missing", format: "YYYY-MM-DD" });
-		expect(notes.get(2026, 2, 5)).toBeUndefined();
+		expect(notes.get(day("2026-03-05"))).toBeUndefined();
 	});
 
 	it("rebuilds after a settings change without any vault event", () => {
@@ -123,43 +124,43 @@ describe("DailyNotes.get", () => {
 		const b = makeFile("B/20260305.md");
 		const root = makeFolder("/", [makeFolder("A", [a]), makeFolder("B", [b])]);
 		const env = makeEnv(root, { folder: "A", format: "YYYY-MM-DD" });
-		expect(env.notes.get(2026, 2, 5)).toBe(a);
+		expect(env.notes.get(day("2026-03-05"))).toBe(a);
 		env.options.folder = "B";
 		env.options.format = "YYYYMMDD";
-		expect(env.notes.get(2026, 2, 5)).toBe(b);
+		expect(env.notes.get(day("2026-03-05"))).toBe(b);
 	});
 
 	it("sees a renamed note after the rename event", () => {
 		const note = makeFile("2026-03-05.md");
 		const root = makeFolder("/", [note]);
 		const env = makeEnv(root, { folder: "", format: "YYYY-MM-DD" });
-		expect(env.notes.get(2026, 2, 5)).toBe(note);
+		expect(env.notes.get(day("2026-03-05"))).toBe(note);
 
 		env.remove(root, note);
 		const renamed = makeFile("2026-03-06.md");
 		env.add(root, renamed);
 		env.emit("rename", renamed, "2026-03-05.md");
-		expect(env.notes.get(2026, 2, 5)).toBeUndefined();
-		expect(env.notes.get(2026, 2, 6)).toBe(renamed);
+		expect(env.notes.get(day("2026-03-05"))).toBeUndefined();
+		expect(env.notes.get(day("2026-03-06"))).toBe(renamed);
 	});
 });
 
 describe("DailyNotes.create", () => {
 	it("creates the folder and the note, visible to the next get", async () => {
 		const env = makeEnv(makeFolder("/"), { folder: "Journal", format: "YYYY-MM-DD" });
-		expect(env.notes.get(2026, 2, 5)).toBeUndefined();
+		expect(env.notes.get(day("2026-03-05"))).toBeUndefined();
 
-		const file = await env.notes.create(2026, 2, 5);
+		const file = await env.notes.create(day("2026-03-05"));
 		expect(env.folders).toEqual(["Journal"]);
 		expect(env.created).toEqual([{ path: "Journal/2026-03-05.md", content: "" }]);
-		expect(env.notes.get(2026, 2, 5)).toBe(file);
+		expect(env.notes.get(day("2026-03-05"))).toBe(file);
 	});
 
 	it("fills the template's date and title placeholders", async () => {
 		const root = makeFolder("/", [makeFile("Templates/Daily.md")]);
 		const env = makeEnv(root, { folder: "", format: "YYYY-MM-DD", template: "Templates/Daily" });
 		env.files.set("Templates/Daily.md", "# {{title}} ({{ date }})");
-		await env.notes.create(2026, 2, 5);
+		await env.notes.create(day("2026-03-05"));
 		expect(env.created[0].content).toBe("# 2026-03-05 (2026-03-05)");
 	});
 });

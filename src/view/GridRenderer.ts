@@ -1,6 +1,7 @@
 import { debounce } from "obsidian";
 import type { TFile } from "obsidian";
 import type { DailyNoteStyle } from "../types";
+import type { CalendarDay } from "../utils/calendarDay";
 import type { RangeCell, RangeRow, ResolvedRange } from "../utils/viewRange";
 
 function computeTint(color: string | null, hover: boolean): string {
@@ -30,15 +31,15 @@ export interface RowRef {
 }
 
 export interface GridRenderCallbacks {
-	onDayClick: (year: number, month: number, day: number) => void;
-	onDayDblClick?: (year: number, month: number, day: number) => void;
-	onDayContextMenu?: (year: number, month: number, day: number, event: MouseEvent) => void;
+	onDayClick: (day: CalendarDay) => void;
+	onDayDblClick?: (day: CalendarDay) => void;
+	onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
 }
 
 export interface GridRenderOptions {
 	range: ResolvedRange;
 	/** The day's daily note, if it has one. */
-	dailyNoteAt: (year: number, month: number, day: number) => TFile | undefined;
+	dailyNoteAt: (day: CalendarDay) => TFile | undefined;
 	dailyNoteColor: string | null;
 	dailyNoteStyle: DailyNoteStyle;
 	japaneseWeekdayLabels: boolean;
@@ -49,13 +50,13 @@ export interface GridRenderOptions {
 export class GridRenderer {
 	private containerEl: HTMLElement;
 	private rowRefs: RowRef[] = [];
-	private dayOfCell = new WeakMap<HTMLElement, Date>();
-	private onDayClick?: (year: number, month: number, day: number) => void;
-	private onDayDblClick?: (year: number, month: number, day: number) => void;
-	private onDayContextMenu?: (year: number, month: number, day: number, event: MouseEvent) => void;
+	private dayOfCell = new WeakMap<HTMLElement, CalendarDay>();
+	private onDayClick?: (day: CalendarDay) => void;
+	private onDayDblClick?: (day: CalendarDay) => void;
+	private onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
 
 	// Render-pass-constant state, set once per render() call and read by every private method below.
-	private dailyNoteAt!: (year: number, month: number, day: number) => TFile | undefined;
+	private dailyNoteAt!: (day: CalendarDay) => TFile | undefined;
 	private dailyNoteColor!: string | null;
 	private dailyNoteStyle!: DailyNoteStyle;
 	private japaneseWeekdayLabels!: boolean;
@@ -98,7 +99,7 @@ export class GridRenderer {
 				if (cell.tick) cellEl.addClass("lc-day-tick");
 				if (cell.column === 0) cellEl.addClass("lc-day-first-column");
 				if (cell.column === range.columns - 1) cellEl.addClass("lc-day-last-column");
-				this.dayOfCell.set(cellEl, new Date(cell.year, cell.month, cell.day));
+				this.dayOfCell.set(cellEl, cell.date);
 				if (cell.monthStart) {
 					cellEl.addClass("lc-day-month-start");
 					cellEl.querySelector(".lc-day-num")?.setText(`${cell.month + 1}/1`);
@@ -115,25 +116,19 @@ export class GridRenderer {
 		});
 	}
 
-	private populateDayCell(cellEl: HTMLElement, { year, month, day, weekday: dow }: RangeCell): void {
+	private populateDayCell(cellEl: HTMLElement, { date, dayOfMonth, weekday: dow }: RangeCell): void {
 		if (dow === 0 || dow === 6) cellEl.addClass("lc-day-weekend");
 
-		const hasDailyNote = this.dailyNoteAt(year, month, day) !== undefined;
+		const hasDailyNote = this.dailyNoteAt(date) !== undefined;
 		if (hasDailyNote) cellEl.addClass("lc-has-daily-note");
 
-		cellEl.createSpan({ cls: "lc-day-num", text: String(day) });
+		cellEl.createSpan({ cls: "lc-day-num", text: String(dayOfMonth) });
 		cellEl.createSpan({ cls: "lc-day-weekday", text: (this.japaneseWeekdayLabels ? WEEKDAY_KANJI : WEEKDAY_ABBR)[dow] });
 
-		this.attachCellHandlers(cellEl, year, month, day, hasDailyNote);
+		this.attachCellHandlers(cellEl, date, hasDailyNote);
 	}
 
-	private attachCellHandlers(
-		cellEl: HTMLElement,
-		year: number,
-		month: number,
-		day: number,
-		hasDailyNote: boolean,
-	): void {
+	private attachCellHandlers(cellEl: HTMLElement, day: CalendarDay, hasDailyNote: boolean): void {
 		if (hasDailyNote) {
 			if (this.dailyNoteStyle === "tint") {
 				cellEl.addClass("lc-daily-tint");
@@ -148,24 +143,24 @@ export class GridRenderer {
 			// `resetTimer: true` both delays and (via `.cancel()`) disambiguates against a
 			// following dblclick.
 			const singleClickDebounced = debounce(
-				() => this.onDayClick?.(year, month, day),
+				() => this.onDayClick?.(day),
 				220,
 				true,
 			);
 			cellEl.addEventListener("click", () => singleClickDebounced());
 			cellEl.addEventListener("dblclick", () => {
 				singleClickDebounced.cancel();
-				this.onDayDblClick?.(year, month, day);
+				this.onDayDblClick?.(day);
 			});
 		} else {
 			cellEl.addEventListener("dblclick", () => {
-				this.onDayDblClick?.(year, month, day);
+				this.onDayDblClick?.(day);
 			});
 		}
 
 		cellEl.addEventListener("contextmenu", (event: MouseEvent) => {
 			event.preventDefault();
-			this.onDayContextMenu?.(year, month, day, event);
+			this.onDayContextMenu?.(day, event);
 		});
 	}
 
@@ -174,7 +169,7 @@ export class GridRenderer {
 	}
 
 	/** The day a `.lc-day-cell` stands for; undefined for a blank cell. */
-	dayAt(cellEl: HTMLElement): Date | undefined {
+	dayAt(cellEl: HTMLElement): CalendarDay | undefined {
 		return this.dayOfCell.get(cellEl);
 	}
 

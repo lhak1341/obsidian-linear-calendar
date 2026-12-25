@@ -20,4 +20,15 @@ export default defineConfig([
 			}],
 		},
 	},
+	{
+		// A day is a CalendarDay everywhere: a Date brings back times, zones and DST. One module converts.
+		files: ["src/**/*.ts"],
+		ignores: ["src/**/*.test.ts", "src/utils/calendarDay.ts"],
+		rules: {
+			"no-restricted-syntax": ["error", {
+				selector: "NewExpression[callee.name='Date']",
+				message: "Pass a CalendarDay; utils/calendarDay.ts has today(), toLocalDate() and the parsing.",
+			}],
+		},
+	},
 ]);

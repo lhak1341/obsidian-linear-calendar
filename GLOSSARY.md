@@ -2,6 +2,8 @@
 
 Domain terms as this repo uses them. Code names in backticks.
 
+**Calendar day** (`CalendarDay`): one date on the calendar, with no time and no time zone. A note's day is the one written in it, so it is the same on every device.
+
 **Item** (`CalendarItem`): one thing drawn on the calendar, derived from a note's frontmatter. Its `kind` is `event`, `recurrence` or `reminder`. It carries its own span (`dateStart`/`dateEnd`), never cut to what a view shows; the view range's layout clips it per row.
 
 **Event**: an item built from a note's own dates (including an anniversary note in its origin year).
@@ -26,7 +28,7 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Drag session** (`DragSession`, `utils/dragSession.ts`): one press on a bar, from mousedown to mouseup, and every decision it makes: whether a body press is a click or a drag (4px on either axis; a handle press drags at once), which day the pointer is on, and what the release writes (nothing when the dates did not change). Refuses to start on a grid that measures no width. `DragHandler` is its DOM adapter.
 
-**Daily note**: the note for one date, located via another plugin's folder and format settings. Looked up only through `DailyNotes.get(year, month, day)` (0-based month); no caller builds the `YYYY-MM-DD` key.
+**Daily note**: the note for one date, located via another plugin's folder and format settings. Looked up only through `DailyNotes.get(day)`.
 
 **View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode) or a **day window**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
 

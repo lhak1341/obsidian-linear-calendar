@@ -3,6 +3,7 @@ import { TFile } from "obsidian";
 import type { App, Component } from "obsidian";
 import type { ColumnMapping } from "../types";
 import { FrontmatterScanner } from "./FrontmatterScanner";
+import { day } from "../../test/day";
 
 type Fm = Record<string, unknown>;
 
@@ -72,7 +73,7 @@ function setup() {
 }
 
 /** Every item touching 2026, the year view's request. */
-const in2026 = (scanner: FrontmatterScanner) => scanner.items(new Date(2026, 0, 1), new Date(2026, 11, 31));
+const in2026 = (scanner: FrontmatterScanner) => scanner.items(day("2026-01-01"), day("2026-12-31"));
 
 const calendarNote = (extra: Fm = {}): FakeNote => ({ frontmatter: { tags: ["linear-calendar"], datestart: "2026-03-01", ...extra } });
 
@@ -91,11 +92,11 @@ describe("items", () => {
 	it("picks up a changed mapping without any invalidation call", () => {
 		const { scanner, notes, setMapping } = setup();
 		notes.set("a.md", calendarNote({ when: "2026-05-05" }));
-		expect(in2026(scanner)[0].dateStart.getMonth()).toBe(2);
+		expect(in2026(scanner)[0].dateStart).toBe(day("2026-03-01"));
 
 		setMapping({ ...mapping, startDateProp: "when" });
 
-		expect(in2026(scanner)[0].dateStart.getMonth()).toBe(4);
+		expect(in2026(scanner)[0].dateStart).toBe(day("2026-05-05"));
 	});
 
 	it("orders same-day items by path, whatever order the cache met them in", () => {
@@ -122,10 +123,10 @@ describe("items", () => {
 		notes.set("trip.md", calendarNote({ datestart: "2026-12-30", dateend: "2027-01-02" }));
 		notes.set("jan.md", calendarNote({ datestart: "2027-01-10" }));
 		notes.set("out.md", calendarNote({ datestart: "2027-01-19" }));
-		const items = scanner.items(new Date(2026, 11, 20), new Date(2027, 0, 18));
+		const items = scanner.items(day("2026-12-20"), day("2027-01-18"));
 		expect(items.map((i) => [i.filePath, i.dateStart, i.dateEnd])).toEqual([
-			["trip.md", new Date(2026, 11, 30), new Date(2027, 0, 2)],
-			["jan.md", new Date(2027, 0, 10), new Date(2027, 0, 10)],
+			["trip.md", day("2026-12-30"), day("2027-01-02")],
+			["jan.md", day("2027-01-10"), day("2027-01-10")],
 		]);
 	});
 
@@ -133,7 +134,7 @@ describe("items", () => {
 		const { scanner, notes } = setup();
 		notes.set("a.md", calendarNote({ datestart: "2027-03-01" }));
 		expect(in2026(scanner)).toEqual([]);
-		expect(scanner.items(new Date(2027, 0, 1), new Date(2027, 11, 31)).map((i) => i.filePath)).toEqual(["a.md"]);
+		expect(scanner.items(day("2027-01-01"), day("2027-12-31")).map((i) => i.filePath)).toEqual(["a.md"]);
 	});
 });
 

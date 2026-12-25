@@ -1,4 +1,5 @@
 import { moment, normalizePath } from "obsidian";
+import { toLocalDate, type CalendarDay } from "./calendarDay";
 
 /** The two settings that define where new event notes live and how they are named. */
 export interface EventNoteConfig {
@@ -16,12 +17,12 @@ export function eventNoteConfig(settings: { newEventFolder: string; newEventDate
 const DEFAULT_FORMAT = "YYYY-MM-DD";
 
 /** The date part of an event note's name, per `cfg.format`. */
-export function datePrefix(date: Date, cfg: EventNoteConfig): string {
-	return (moment as unknown as (d: Date) => { format(f: string): string })(date).format(cfg.format || DEFAULT_FORMAT);
+export function datePrefix(date: CalendarDay, cfg: EventNoteConfig): string {
+	return (moment as unknown as (d: Date) => { format(f: string): string })(toLocalDate(date)).format(cfg.format || DEFAULT_FORMAT);
 }
 
 /** Event note name without extension: `"{datePrefix} {title}"`. Filename-hostile characters become `-`; a blank title becomes "Untitled". */
-export function fileBaseName(date: Date, title: string | undefined, cfg: EventNoteConfig): string {
+export function fileBaseName(date: CalendarDay, title: string | undefined, cfg: EventNoteConfig): string {
 	const trimmed = title?.trim();
 	const safeTitle = trimmed ? trimmed.replace(/[\\/:*?"<>|]/g, "-") : "Untitled";
 	return `${datePrefix(date, cfg)} ${safeTitle}`;
@@ -35,12 +36,12 @@ export function isEventNotePath(filePath: string, cfg: EventNoteConfig): boolean
 }
 
 /** Whether `basename` starts with `date`'s prefix followed by a space — i.e. was named by `fileBaseName`. */
-export function hasDatePrefix(basename: string, date: Date, cfg: EventNoteConfig): boolean {
+export function hasDatePrefix(basename: string, date: CalendarDay, cfg: EventNoteConfig): boolean {
 	return basename.startsWith(`${datePrefix(date, cfg)} `);
 }
 
 /** `basename` without `date`'s prefix and the space after it; unchanged if it doesn't start with one. */
-export function stripDatePrefix(basename: string, date: Date, cfg: EventNoteConfig): string {
+export function stripDatePrefix(basename: string, date: CalendarDay, cfg: EventNoteConfig): string {
 	return hasDatePrefix(basename, date, cfg) ? basename.slice(datePrefix(date, cfg).length + 1) : basename;
 }
 

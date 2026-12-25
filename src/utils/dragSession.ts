@@ -1,12 +1,12 @@
 import type { CalendarItem } from "../types";
-import { dayNumber } from "./dateUtils";
+import { addDays, type CalendarDay } from "./calendarDay";
 
 /** Which part of a bar the pointer holds: an edge handle (resize) or the body (move). */
 export type DragMode = "resize-start" | "resize-end" | "move";
 
 export interface DragSpan {
-	start: Date;
-	end: Date;
+	start: CalendarDay;
+	end: CalendarDay;
 }
 
 /**
@@ -18,7 +18,7 @@ export interface DragSession {
 	readonly armed: boolean;
 	/** Pointer offset from the press, in px. The new span when the day delta changed since the last answer, else null. */
 	pointer(dx: number, dy: number): DragSpan | null;
-	/** The span to write, or null: never armed (the press was a click), or the dates equal the original by calendar day. */
+	/** The span to write, or null: never armed (the press was a click), or the dates equal the original. */
 	release(): DragSpan | null;
 }
 
@@ -31,14 +31,13 @@ export function canDrag(item: CalendarItem): boolean {
 }
 
 /**
- * Starts a session for a bar spanning `span`. `armed` is true for a handle press, false for a
+ * Starts a session for a bar spanning `original`. `armed` is true for a handle press, false for a
  * body press, which a plain click must not turn into a drag. Returns null when `dayWidth` is not a
  * finite number above 0 (a hidden grid measures 0): no drag starts and the press stays a click,
- * where dividing by it would write "Invalid date".
+ * where dividing by it would write no real date.
  */
-export function startDragSession(span: DragSpan, mode: DragMode, dayWidth: number, armed: boolean): DragSession | null {
+export function startDragSession(original: DragSpan, mode: DragMode, dayWidth: number, armed: boolean): DragSession | null {
 	if (!Number.isFinite(dayWidth) || dayWidth <= 0) return null;
-	const original: DragSpan = { start: new Date(span.start), end: new Date(span.end) };
 	let isArmed = armed;
 	let dayDelta = 0;
 
@@ -59,9 +58,7 @@ export function startDragSession(span: DragSpan, mode: DragMode, dayWidth: numbe
 		release() {
 			// An unarmed press never moved its day delta off 0, so a click releases unchanged dates too.
 			const next = spanAfter(original, mode, dayDelta);
-			const unchanged =
-				dayNumber(next.start) === dayNumber(original.start) && dayNumber(next.end) === dayNumber(original.end);
-			return unchanged ? null : next;
+			return next.start === original.start && next.end === original.end ? null : next;
 		},
 	};
 }
@@ -70,17 +67,11 @@ export function startDragSession(span: DragSpan, mode: DragMode, dayWidth: numbe
 function spanAfter({ start, end }: DragSpan, mode: DragMode, dayDelta: number): DragSpan {
 	if (mode === "resize-end") {
 		const newEnd = addDays(end, dayDelta);
-		return { start: new Date(start), end: newEnd < start ? new Date(start) : newEnd };
+		return { start, end: newEnd < start ? start : newEnd };
 	}
 	if (mode === "resize-start") {
 		const newStart = addDays(start, dayDelta);
-		return { start: newStart > end ? new Date(end) : newStart, end: new Date(end) };
+		return { start: newStart > end ? end : newStart, end };
 	}
 	return { start: addDays(start, dayDelta), end: addDays(end, dayDelta) };
-}
-
-function addDays(date: Date, days: number): Date {
-	const d = new Date(date);
-	d.setDate(d.getDate() + days);
-	return d;
 }

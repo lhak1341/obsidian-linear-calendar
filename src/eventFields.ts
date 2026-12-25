@@ -1,5 +1,5 @@
 import type { ColumnMapping } from "./types";
-import { parseDateString, formatISODate } from "./utils/dateUtils";
+import { parseDateString, formatISODate, type CalendarDay } from "./utils/calendarDay";
 import { extractDisplayFields } from "./utils/frontmatterMapper";
 import { coerceTags, resolveCalendarTags } from "./utils/frontmatterUtils";
 
@@ -12,10 +12,10 @@ export interface EventFields {
 	tag?: string;
 	anniversary?: boolean;
 	icon?: string;
-	dateEnd?: Date;
+	dateEnd?: CalendarDay;
 	description?: string;
-	/** Date the note's reminder ghost appears on; written to the mapping's `remindProp`. */
-	remindOn?: Date;
+	/** Day the note's reminder ghost appears on; written to the mapping's `remindProp`. */
+	remindOn?: CalendarDay;
 }
 
 /**
@@ -23,7 +23,7 @@ export interface EventFields {
  * fields as they were, since a template may already have set them; `replace` (update)
  * clears them, since the caller submits the note's full state.
  */
-export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Date, fields: EventFields, mode: "merge" | "replace"): void {
+export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: CalendarDay, fields: EventFields, mode: "merge" | "replace"): void {
 	const set = (prop: string, value: string | undefined): void => {
 		if (!prop) return;
 		if (value) fm[prop] = value;
@@ -31,11 +31,11 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Date,
 	};
 
 	fm[mapping.startDateProp] = formatISODate(date);
-	set(mapping.endDateProp, fields.dateEnd ? formatISODate(fields.dateEnd) : undefined);
+	set(mapping.endDateProp, fields.dateEnd !== undefined ? formatISODate(fields.dateEnd) : undefined);
 	if (mapping.titleProp !== "__filename__") set(mapping.titleProp, fields.title?.trim());
 	set(mapping.iconProp, fields.icon?.trim());
 	set(mapping.descriptionProp, fields.description?.trim());
-	set(mapping.remindProp, fields.remindOn ? formatISODate(fields.remindOn) : undefined);
+	set(mapping.remindProp, fields.remindOn !== undefined ? formatISODate(fields.remindOn) : undefined);
 	if (mapping.anniversaryProp && (fields.anniversary || mode === "replace")) {
 		fm[mapping.anniversaryProp] = !!fields.anniversary;
 	}
@@ -60,7 +60,7 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Date,
  * filename, or blank).
  * `tag` is the first `linear-calendar/*` subtag; a note with only the bare gate tag has none.
  */
-export function readEventFields(fm: Frontmatter, mapping: ColumnMapping): { date: Date | null; fields: EventFields } {
+export function readEventFields(fm: Frontmatter, mapping: ColumnMapping): { date: CalendarDay | null; fields: EventFields } {
 	const { tags, icon, anniversary, description } = extractDisplayFields(fm, mapping);
 	const titleRaw = fm[mapping.titleProp];
 	const dateEnd = mapping.endDateProp ? parseDateString(fm[mapping.endDateProp]) : null;
