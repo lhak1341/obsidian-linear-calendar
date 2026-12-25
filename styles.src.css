@@ -1824,8 +1824,9 @@ button.lc-hue-auto:focus-visible {
 	flex: 0 1 auto;
 	flex-direction: column;
 	min-height: 0;
-	/* The home indicator's room, which the keyboard covers when it is up. */
-	padding-bottom: max(0px, calc(var(--safe-area-inset-bottom, 0px) - var(--keyboard-height, 0px)));
+	/* Room for Obsidian's navigation buttons and the home indicator, which the keyboard covers when it
+	   is up. On a real phone the buttons are native and show over any z-index. */
+	padding-bottom: max(0px, calc(var(--safe-area-inset-bottom, 0px) + var(--navbar-height, 0px) - var(--keyboard-height, 0px)));
 	border-top: 1px solid var(--lk-border);
 	background: var(--lk-surface-chrome);
 }

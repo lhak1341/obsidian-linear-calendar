@@ -66,7 +66,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## The capture bar
 
-- `CaptureBar` is the form's phone surface; its pickers are in `capturePickers.ts`. It hangs off the body with `bottom: var(--keyboard-height)`, the placement checked on a real iPhone (#19), and is no Obsidian `Modal`, which closes on any tap outside.
+- `CaptureBar` is the form's phone surface; its pickers are in `capturePickers.ts`. It hangs off the body with `bottom: var(--keyboard-height)`, the placement checked on a real iPhone (#19), and is no Obsidian `Modal`, which closes on any tap outside. With the keyboard down it must clear Obsidian's navigation buttons (`--navbar-height`): on a real phone they are native (`has-native-chrome` on the body) and show over any z-index, which emulation does not reproduce.
 - iOS raises the keyboard only for a focus made inside the tap, so the title is focused in `open()` and the description as its picker is drawn, never in a timeout. Call `openEventForm` straight from the tap too.
 - A press on a button must not blur the field (`mousedown` is prevented on the card): the keyboard would drop, the bar move, and the tap miss. The title and chips are built once and updated in place for the same reason.
 - What the form can't show (`unreadableMessage`) is listed under the chips, not in a picker, where a save could pass it unseen.
