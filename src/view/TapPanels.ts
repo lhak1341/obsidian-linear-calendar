@@ -1,6 +1,6 @@
 import { Modal, setIcon, type App } from "obsidian";
 import { hueColour } from "../constants";
-import { CreateEventModal } from "../CreateEventModal";
+import { openEventForm } from "../openEventForm";
 import type { CalendarItem, TagHue } from "../types";
 import { formatDayLabel, formatEndLabel, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { describeItem } from "../utils/calendarItems";
@@ -81,7 +81,7 @@ export class TapPanels {
 
 	/** Shows the day's items, read from the data source: a bar layout drops those past the lane cap. */
 	openDay(day: CalendarDay): void {
-		const { app, dailyNotes, eventNotes, getSettings, source } = this.deps;
+		const { app, dailyNotes, source } = this.deps;
 		new Panel(app, `${formatDayLabel(day)} ${yearOf(day)}`, (panel) => {
 			const items = visibleItems(source.items(day, day), this.source.hiddenCategories);
 			if (items.length === 0) panel.contentEl.createDiv({ cls: "lc-panel-empty", text: "Nothing on this day." });
@@ -96,7 +96,7 @@ export class TapPanels {
 				});
 			}
 
-			panel.addAction("calendar-plus", "Create event", () => new CreateEventModal(app, eventNotes, getSettings(), day).open());
+			panel.addAction("calendar-plus", "Create event", () => openEventForm(this.deps, { day }));
 			const dailyNote = dailyNotes.get(day);
 			if (dailyNote) panel.addAction("file-text", "Open daily note", () => this.openNote(dailyNote.path));
 			else panel.addAction("file-plus", "Create daily note", () => void createDailyNote(app, dailyNotes, day));

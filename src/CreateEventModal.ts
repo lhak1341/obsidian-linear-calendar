@@ -1,14 +1,16 @@
-import { App, Modal, Notice, Setting, TFile } from "obsidian";
+import { App, Modal, Setting } from "obsidian";
 import type { EventNotes } from "./EventNotes";
 import type { PluginSettings } from "./types";
 import { IconField } from "./IconField";
 import { formatTagLabel } from "./utils/tagUtils";
-import { readEventFields, readUnreadableValues, type UnreadableValues } from "./eventFields";
-import { buildEventFields, emptyFormState, formStateFromFields, moveAnniversarySwitch, unreadableMessage } from "./eventForm";
+import type { UnreadableValues } from "./eventFields";
+import { REMIND_SHORTCUTS, moveAnniversarySwitch, takeRemindShortcut, unreadableMessage } from "./eventForm";
 import type { EventFormState, RemindUnit } from "./eventForm";
+import { isTitleFixed, openFormState, submitForm } from "./eventFormNote";
 import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
 import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
 
+/** The create and edit form on desktop and tablets; a phone gets the `CaptureBar`. Open it with `openEventForm`. */
 export class CreateEventModal extends Modal {
 	private form: EventFormState;
 	private filenamePreviewEl!: HTMLElement;
@@ -23,19 +25,7 @@ export class CreateEventModal extends Modal {
 	) {
 		super(app);
 		this.isEditing = !!editFilePath;
-		this.form = emptyFormState(initialDate);
-		if (editFilePath) this.prefillFromFile(editFilePath);
-	}
-
-	private prefillFromFile(filePath: string): void {
-		const file = this.app.vault.getAbstractFileByPath(filePath);
-		if (!(file instanceof TFile)) return;
-		const mapping = this.settings.defaultMapping;
-		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-
-		const { date, fields } = readEventFields(fm, mapping);
-		const title = mapping.titleProp === "__filename__" ? file.basename : fields.title;
-		this.form = formStateFromFields(date, { ...fields, title }, this.form, readUnreadableValues(fm, mapping));
+		this.form = openFormState(app, settings, initialDate, editFilePath);
 	}
 
 	/** Adds the line saying what a save does with a value the form can't show; call the result when the form changes. */
@@ -66,7 +56,7 @@ export class CreateEventModal extends Modal {
 					this.updatePreview();
 					updateTitleHint();
 				});
-				if (this.isEditing && this.settings.defaultMapping.titleProp === "__filename__") {
+				if (isTitleFixed(this.settings, this.editFilePath)) {
 					text.setDisabled(true);
 					text.inputEl.title = "Derived from the filename — editing here has no effect.";
 				}
@@ -137,6 +127,7 @@ export class CreateEventModal extends Modal {
 		const updateAnniversaryHint = this.addUnreadableHint("anniversary");
 
 		if (this.settings.defaultMapping.remindProp) {
+			let modeDropdownEl!: HTMLSelectElement;
 			let amountInputEl!: HTMLInputElement;
 			let unitDropdownEl!: HTMLSelectElement;
 			let exactDateEl!: HTMLInputElement;
@@ -154,22 +145,39 @@ export class CreateEventModal extends Modal {
 
 			const remindControls = contentEl.createDiv();
 			remindControls.toggleClass("lc-hidden", !this.form.remindEnabled);
+			const shortcuts = new Setting(remindControls).setClass("lc-remind-setting").setClass("lc-remind-shortcuts");
+			for (const shortcut of REMIND_SHORTCUTS) {
+				shortcuts.addButton((btn) =>
+					btn.setButtonText(shortcut.label).onClick(() => {
+						this.form = takeRemindShortcut(this.form, shortcut);
+						modeDropdownEl.value = this.form.remindMode;
+						amountInputEl.value = this.form.remindAmount;
+						unitDropdownEl.value = this.form.remindUnit;
+						showModeFields();
+						updateRemindHint();
+					}),
+				);
+			}
+			const showModeFields = (): void => {
+				const isRelative = this.form.remindMode === "relative";
+				amountInputEl.toggleClass("lc-hidden", !isRelative);
+				unitDropdownEl.toggleClass("lc-hidden", !isRelative);
+				exactDateEl.toggleClass("lc-hidden", isRelative);
+			};
 			new Setting(remindControls)
 				.setClass("lc-remind-setting")
-				.addDropdown((dd) =>
+				.addDropdown((dd) => {
+					modeDropdownEl = dd.selectEl;
 					dd
 						.addOption("relative", "In…")
 						.addOption("exact", "On date…")
 						.setValue(this.form.remindMode)
 						.onChange((value) => {
 							this.form.remindMode = value as "relative" | "exact";
-							const isRelative = this.form.remindMode === "relative";
-							amountInputEl.toggleClass("lc-hidden", !isRelative);
-							unitDropdownEl.toggleClass("lc-hidden", !isRelative);
-							exactDateEl.toggleClass("lc-hidden", isRelative);
+							showModeFields();
 							updateRemindHint();
-						}),
-				)
+						});
+				})
 				.addText((text) => {
 					text.inputEl.type = "number";
 					text.inputEl.min = "1";
@@ -199,9 +207,7 @@ export class CreateEventModal extends Modal {
 					});
 					exactDateEl = text.inputEl;
 				});
-			amountInputEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
-			unitDropdownEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
-			exactDateEl.toggleClass("lc-hidden", this.form.remindMode !== "exact");
+			showModeFields();
 			const updateRemindHint = this.addUnreadableHint("remindOn");
 		}
 
@@ -258,17 +264,6 @@ export class CreateEventModal extends Modal {
 	}
 
 	private submit(): void {
-		const built = buildEventFields(this.form, { remindProp: this.settings.defaultMapping.remindProp });
-		if (!built.ok) {
-			if (built.error) new Notice(built.error);
-			return;
-		}
-		const options = { ...built.fields, openAfterCreate: false };
-		if (this.isEditing && this.editFilePath) {
-			void this.eventNotes.update(this.editFilePath, built.date, options);
-		} else {
-			void this.eventNotes.create(built.date, options);
-		}
-		this.close();
+		if (submitForm(this.form, this.eventNotes, this.settings, this.editFilePath)) this.close();
 	}
 }

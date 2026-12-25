@@ -4,7 +4,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## View tests
 
-- They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`; the phone and tablet, through their views in `PhoneCalendarView.test.ts`, which sets the stub's `Platform`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the settings tab's in `settings.test.ts`.
+- They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`; the phone and tablet, through their views in `PhoneCalendarView.test.ts`, which sets the stub's `Platform`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the capture bar's in `CaptureBar.test.ts`, the settings tab's in `settings.test.ts`.
 - Pin what opens, writes or hides the wrong thing when it breaks, for new UI too. Not class names, colours, tooltip position or whole-DOM snapshots; find a form field by its label.
 - Write a day as `day("2026-03-01")` (`test/day.ts`), never `new Date(…)` or arithmetic on what `day()` returns, so a change of day type changes one helper. The fake clock is an instant, not a day: set it with `new Date("2026-06-15T12:00:00")`.
 - happy-dom lays nothing out, so a test of a decision made from layout supplies the numbers: the grid's `clientWidth` for a drag, line heights for which day a scroll leaves on top (`PhoneCalendarView.test.ts`). "It needs layout" is no reason to leave such a decision to a live check: that is how the anchoring bug below got past the first tests.
@@ -62,7 +62,16 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 - A tab opened in the background has no size and cannot scroll, so `DayList` remembers that today is pending and `onResize` finishes it.
 - A tablet gets the desktop layout. `CalendarRenderer` makes `TapPanels` when `Platform.isMobile`, and a tap (`onDayTap`, `onItemTap`) replaces every other gesture. Obsidian sends a long press as `contextmenu`, so that is swallowed.
 - `TapPanels` takes hues from the calendar that opens it (`hueOf`): automatic hues depend on every item the calendar covers, so one day's items would colour them differently.
-- Phone elements use only `lc-list-*`, `lc-phone-*`, `lc-panel-*`, `lc-strip-*` and `lc-year-*` classes: the narrow `@media`/`@container` rules on the shared desktop classes would hide or shrink them.
+- Phone elements use only `lc-list-*`, `lc-phone-*`, `lc-panel-*`, `lc-strip-*`, `lc-year-*` and `lc-capture-*` classes: the narrow `@media`/`@container` rules on the shared desktop classes would hide or shrink them.
+
+## The capture bar
+
+- `CaptureBar` is the form's phone surface; its pickers are in `capturePickers.ts`. It hangs off the body with `bottom: var(--keyboard-height)`, the placement checked on a real iPhone (#19), and is no Obsidian `Modal`, which closes on any tap outside.
+- iOS raises the keyboard only for a focus made inside the tap, so the title is focused in `open()` and the description as its picker is drawn, never in a timeout. Call `openEventForm` straight from the tap too.
+- A press on a button must not blur the field (`mousedown` is prevented on the card): the keyboard would drop, the bar move, and the tap miss. The title and chips are built once and updated in place for the same reason.
+- What the form can't show (`unreadableMessage`) is listed under the chips, not in a picker, where a save could pass it unseen.
+- The category picker offers every calendar tag in the vault (`readVaultNames`, read once, when first needed) and in the settings: the day list's run misses a category last used in spring.
+- Every phone hue comes from `phoneHues`: the normal run's categories first, then the caller's.
 
 ## Repaints: CalendarRenderer keeps itself fresh
 

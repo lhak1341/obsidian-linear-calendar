@@ -223,6 +223,18 @@ describe("creating a note", () => {
 		expect(isOpen()).toBe(false);
 	});
 
+	it("takes a reminder shortcut over the exact date, and shows it in the reminder's controls", () => {
+		const { create } = openForm();
+		fill(field("Date"), "2026-03-05");
+		field("Remind me").click();
+		fill(dropdownOffering("In…"), "exact");
+		press("6 months later");
+		expect(document.querySelector<HTMLInputElement>("input[type=number]")!.value).toBe("6");
+		expect([dropdownOffering("In…").value, dropdownOffering("Weeks").value]).toEqual(["relative", "months"]);
+		press("Create");
+		expect(create.mock.calls[0][1].remindOn).toBe(day("2026-09-05"));
+	});
+
 	it("keeps the form open and writes nothing while the end date is before the start", () => {
 		const { create } = openForm();
 		fill(field("Title"), "Trip");

@@ -88,7 +88,7 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Calen
 		fm.tags = resolved;
 		return;
 	}
-	// The modal edits one category; keep any further calendar subtags the note carries.
+	// The form edits one category; keep any further calendar subtags the note carries.
 	const extraSubtags = coerceTags(fm.tags)
 		.filter((t) => t.startsWith("linear-calendar/"))
 		.slice(1);

@@ -9,7 +9,7 @@ import type { DataSource } from "./data/DataSource";
 import { ObsidianEventNotes } from "./EventNotes";
 import { DailyNotes } from "./DailyNotes";
 import { SettingsChanges } from "./SettingsChanges";
-import { CreateEventModal } from "./CreateEventModal";
+import { openEventForm } from "./openEventForm";
 import { RollingStrip } from "./view/RollingStrip";
 import type { CalendarDeps } from "./view/CalendarRenderer";
 import type { RollingStripHandle } from "./view/RollingStrip";
@@ -47,7 +47,7 @@ export default class LinearCalendarPlugin extends Plugin {
 		this.addCommand({
 			id: "create-event",
 			name: "Create event",
-			callback: () => new CreateEventModal(this.app, this.eventNotes, this.settings).open(),
+			callback: () => openEventForm(this.calendarDeps()),
 		});
 
 		this.addSettingTab(new LinearCalendarSettingTab(this.app, this));

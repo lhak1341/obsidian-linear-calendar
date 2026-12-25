@@ -2,12 +2,13 @@ import { hueColour } from "../constants";
 import type { CalendarItem, TagHue } from "../types";
 import { addDays, formatEndLabel, formatISODate, monthsBetween, today, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { categoryLabel, categoryOf, countByCategory, toggleCategory, visibleItems } from "../utils/category";
-import { buildTagColorMap, hueOfCategory } from "../utils/colorUtils";
+import { hueOfCategory } from "../utils/colorUtils";
 import { dayListAround, dayListOfYear, resolveRange, type RangeCell, type ResolvedRange } from "../utils/viewRange";
 import type { CalendarDeps } from "./CalendarRenderer";
 import { subscribeRepaints } from "./calendarRepaints";
 import { markDailyNote, weekdayLabel } from "./dayMarks";
 import { drawItemIcon } from "./itemIcon";
+import { phoneHues } from "./phoneHues";
 import { TapPanels } from "./TapPanels";
 
 /** One entry of the filter list. */
@@ -241,10 +242,8 @@ export class DayList {
 		return resolveRange(dayListAround(today()));
 	}
 
-	/** Hues for the normal run's categories, then for those only `items` have. */
 	private huesWith(items: CalendarItem[]): Map<string, TagHue> {
-		const { first, last } = this.normalRun();
-		return buildTagColorMap([...this.deps.source.items(first, last), ...items], this.deps.getSettings().colorMap);
+		return phoneHues(this.deps.source, this.deps.getSettings(), items);
 	}
 
 	private drawLine(parent: HTMLElement, { date, dayOfMonth, weekday }: RangeCell): HTMLElement {

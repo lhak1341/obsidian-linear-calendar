@@ -42,7 +42,8 @@ const onLine = (iso: string, title: string) =>
 	the(title, [...line(iso).querySelectorAll<HTMLElement>("button")].find((el) => el.querySelector(".lc-item-title")?.textContent === title));
 const panel = () => all(".lc-panel")[0];
 const panelTitles = () => [...the("a panel", panel()).querySelectorAll(".lc-item-title")].map((el) => el.textContent);
-const startDate = () => all("input[type=date]")[0] as HTMLInputElement | undefined;
+/** The capture bar's date chip. */
+const startDate = () => all("[role=dialog] [aria-expanded]")[0]?.getAttribute("aria-label");
 
 beforeEach(() => {
 	vi.useFakeTimers({ now: new Date("2026-06-15T12:00:00") }); // The clock, not a calendar day.
@@ -392,7 +393,7 @@ describe("tapping a day", () => {
 		const { eventNotes } = await openPhone([]);
 		mouse(line("2026-07-09"), "click");
 		mouse(the("Create event", all(".lc-panel button").find((el) => el.textContent === "Create event")), "click");
-		expect(startDate()?.value).toBe("2026-07-09");
+		expect(startDate()).toBe("Date: Thu 9 Jul");
 		expect(eventNotes.create).not.toHaveBeenCalled();
 	});
 
@@ -415,7 +416,7 @@ describe("the phone's top row", () => {
 	it("creates an event on today", async () => {
 		await openPhone([]);
 		press("Create event");
-		expect(startDate()?.value).toBe("2026-06-15");
+		expect(startDate()).toBe("Date: Mon 15 Jun");
 	});
 
 	it("hides a category from its filter list and shows it again, saying so while one is hidden", async () => {
@@ -445,6 +446,13 @@ describe("a tablet's year", () => {
 		expect(button("Create note from reminder")).toBeDefined();
 		expect(eventNotes.promoteReminder).not.toHaveBeenCalled();
 		expect(openLinkText).not.toHaveBeenCalled();
+	});
+
+	it("creates events in the desktop form", async () => {
+		await openTablet([]);
+		mouse(cell(3, 10), "click");
+		press("Create event");
+		expect((all("input[type=date]")[0] as HTMLInputElement | undefined)?.value).toBe("2026-03-10");
 	});
 
 	it("moves nothing when a bar is dragged", async () => {

@@ -100,6 +100,51 @@ export function moveAnniversarySwitch(state: EventFormState, anniversary: boolea
 	return { ...state, anniversary, unreadable: { ...state.unreadable, anniversary: undefined } };
 }
 
+/** The form with its event moved to start on `start`, keeping its length. An end before the old start has no length to keep, so it stays. */
+export function moveStart(state: EventFormState, start: CalendarDay): EventFormState {
+	const oldStart = parseInput(state.dateStr);
+	const end = parseInput(state.dateEndStr);
+	const hasLength = oldStart !== undefined && end !== undefined && end >= oldStart;
+	return {
+		...state,
+		dateStr: formatISODate(start),
+		dateEndStr: hasLength ? formatISODate(addDays(start, end - oldStart)) : state.dateEndStr,
+	};
+}
+
+/** The form with its event ending on `end`, or null when that is before the start. The start itself is stored as no end, unless it replaces one the form can't read. */
+export function moveEnd(state: EventFormState, end: CalendarDay): EventFormState | null {
+	const start = parseInput(state.dateStr);
+	if (start !== undefined && end < start) return null;
+	const isOneDay = end === start && state.unreadable.dateEnd === undefined;
+	return { ...state, dateEndStr: isOneDay ? "" : formatISODate(end) };
+}
+
+/** A reminder offered as one tap or click, in both forms. */
+export interface RemindShortcut {
+	label: string;
+	amount: string;
+	unit: RemindUnit;
+}
+
+export const REMIND_SHORTCUTS: readonly RemindShortcut[] = [
+	{ label: "1 week later", amount: "1", unit: "weeks" },
+	{ label: "1 month later", amount: "1", unit: "months" },
+	{ label: "6 months later", amount: "6", unit: "months" },
+	{ label: "1 year later", amount: "1", unit: "years" },
+];
+
+/** The form with the reminder switched on and set to `shortcut`. */
+export function takeRemindShortcut(state: EventFormState, { amount, unit }: RemindShortcut): EventFormState {
+	return { ...state, remindEnabled: true, remindMode: "relative", remindAmount: amount, remindUnit: unit };
+}
+
+/** The shortcut the form's reminder is set to, if any. */
+export function remindShortcutOf(state: EventFormState): RemindShortcut | undefined {
+	if (!state.remindEnabled || state.remindMode !== "relative") return undefined;
+	return REMIND_SHORTCUTS.find(({ amount, unit }) => amount === state.remindAmount && unit === state.remindUnit);
+}
+
 /** The message to show under a field: what a save does with the note's unreadable value. Null when there is none or a new value replaces it. */
 export function unreadableMessage(state: EventFormState, field: keyof UnreadableValues): string | null {
 	const value = state.unreadable[field];

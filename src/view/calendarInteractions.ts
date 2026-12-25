@@ -1,17 +1,9 @@
 import { Notice, type App } from "obsidian";
-import type { CalendarItem, DropCommitFn, PluginSettings } from "../types";
+import type { CalendarItem, DropCommitFn } from "../types";
 import type { DailyNotes } from "../DailyNotes";
-import type { EventNotes } from "../EventNotes";
-import { CreateEventModal } from "../CreateEventModal";
+import { openEventForm, type EventFormDeps } from "../openEventForm";
 import type { CalendarDay } from "../utils/calendarDay";
 import { eventNoteConfig, isEventNotePath } from "../utils/eventNotePath";
-
-export interface CalendarInteractionDeps {
-	app: App;
-	eventNotes: EventNotes;
-	/** Read at call time — settings are mutable. */
-	getSettings: () => PluginSettings;
-}
 
 export interface CalendarInteractions {
 	onDropCommit: DropCommitFn;
@@ -27,13 +19,14 @@ export interface CalendarInteractions {
  * edit an event (and whether a note can be edited). `CalendarRenderer` and `TapPanels` build them from their deps;
  * no host wires them. None repaints: the scanner's `onChange` brings each write to the calendar.
  */
-export function createInteractions({ app, eventNotes, getSettings }: CalendarInteractionDeps): CalendarInteractions {
+export function createInteractions(deps: EventFormDeps): CalendarInteractions {
+	const { eventNotes, getSettings } = deps;
 	return {
 		onDropCommit: async (filePath, oldStart, newStart, newEnd) => {
 			await eventNotes.move(filePath, oldStart, newStart, newEnd);
 		},
 		onReminderClick: (item) => eventNotes.promoteReminder(item.filePath),
-		onEditNote: (filePath) => new CreateEventModal(app, eventNotes, getSettings(), undefined, filePath).open(),
+		onEditNote: (filePath) => openEventForm(deps, { editFilePath: filePath }),
 		canEditNote: (filePath) => isEventNotePath(filePath, eventNoteConfig(getSettings())),
 	};
 }

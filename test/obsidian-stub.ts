@@ -103,6 +103,11 @@ export function setIcon(el: HTMLElement, id: string): void {
 	if (getIcon(id)) el.createSpan({ cls: "svg-icon", attr: { "data-icon": id } });
 }
 
+/** Matches Obsidian's: every tag of a note, frontmatter's too, each with its `#`. */
+export function getAllTags(cache: { tags?: { tag: string }[]; frontmatter?: { tags?: string[] } }): string[] {
+	return [...(cache.tags ?? []).map(({ tag }) => tag), ...(cache.frontmatter?.tags ?? []).map((tag) => `#${tag}`)];
+}
+
 /** The device a test pretends to be; a test that changes it resets it. */
 export const Platform = { isMobile: false, isPhone: false, isTablet: false };
 

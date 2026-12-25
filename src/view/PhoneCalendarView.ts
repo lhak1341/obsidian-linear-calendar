@@ -1,7 +1,7 @@
 import { ItemView, setIcon, type WorkspaceLeaf } from "obsidian";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
 import { VIEW_TYPE_LINEAR_CALENDAR, hueColour } from "../constants";
-import { CreateEventModal } from "../CreateEventModal";
+import { openEventForm } from "../openEventForm";
 import { today, yearOf } from "../utils/calendarDay";
 import { restoreViewState, type ViewState } from "../utils/viewState";
 import type { CalendarDeps } from "./CalendarRenderer";
@@ -98,10 +98,7 @@ export class PhoneCalendarView extends ItemView {
 
 		const createBtn = topRow.createEl("button", { cls: "lc-phone-btn clickable-icon", attr: { "aria-label": "Create event" } });
 		setIcon(createBtn, "calendar-plus");
-		this.registerDomEvent(createBtn, "click", () => {
-			const { app, eventNotes, getSettings } = this.deps;
-			new CreateEventModal(app, eventNotes, getSettings()).open();
-		});
+		this.registerDomEvent(createBtn, "click", () => openEventForm(this.deps));
 
 		this.filterBtn = topRow.createEl("button", { cls: "lc-phone-btn lc-phone-filter clickable-icon" });
 		setIcon(this.filterBtn, "list-filter");

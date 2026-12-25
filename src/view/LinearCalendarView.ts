@@ -1,6 +1,6 @@
 import { ItemView, Menu, WorkspaceLeaf } from "obsidian";
 import { VIEW_TYPE_LINEAR_CALENDAR } from "../constants";
-import { CreateEventModal } from "../CreateEventModal";
+import { openEventForm } from "../openEventForm";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
 import { createDailyNote } from "./calendarInteractions";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
@@ -191,7 +191,7 @@ export class LinearCalendarView extends ItemView {
 
 	private showDayContextMenu(day: CalendarDay, event: MouseEvent): void {
 		const menu = new Menu();
-		const { dailyNotes, eventNotes, getSettings } = this.deps;
+		const { dailyNotes } = this.deps;
 		if (!dailyNotes.get(day)) {
 			menu.addItem((item) =>
 				item.setTitle("Create daily note")
@@ -202,7 +202,7 @@ export class LinearCalendarView extends ItemView {
 		menu.addItem((item) =>
 			item.setTitle("Create event")
 				.setIcon("calendar-plus")
-				.onClick(() => new CreateEventModal(this.app, eventNotes, getSettings(), day).open())
+				.onClick(() => openEventForm(this.deps, { day }))
 		);
 		menu.showAtMouseEvent(event);
 	}

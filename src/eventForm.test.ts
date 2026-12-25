@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildEventFields, emptyFormState, formStateFromFields, moveAnniversarySwitch, unreadableMessage, type EventFormState } from "./eventForm";
+import { buildEventFields, emptyFormState, formStateFromFields, moveAnniversarySwitch, moveEnd, moveStart, unreadableMessage, type EventFormState } from "./eventForm";
 import { applyFields, readEventFields, readUnreadableValues, type EventFields, type Frontmatter } from "./eventFields";
 import type { ColumnMapping } from "./types";
 import { day } from "../test/day";
@@ -67,6 +67,26 @@ describe("buildEventFields", () => {
 		it("is undefined for an empty exact date", () => {
 			expect(built({ ...on, remindMode: "exact" }).fields.remindOn).toBeUndefined();
 		});
+	});
+});
+
+describe("moving the dates", () => {
+	const dates = (state: EventFormState | null) => state && [state.dateStr, state.dateEndStr];
+
+	it("keeps an event's length when its start moves", () => {
+		expect(dates(moveStart(form({ dateStr: "2026-02-27", dateEndStr: "2026-03-02" }), day("2026-12-30")))).toEqual(["2026-12-30", "2027-01-02"]);
+	});
+	it("gives an event without an end none, and leaves one before the start alone", () => {
+		expect(dates(moveStart(form(), day("2026-03-05")))).toEqual(["2026-03-05", ""]);
+		expect(dates(moveStart(form({ dateEndStr: "2026-01-20" }), day("2026-01-10")))).toEqual(["2026-01-10", "2026-01-20"]);
+	});
+	it("takes an end from the start on, and stores none for the start itself", () => {
+		expect(dates(moveEnd(form(), day("2026-02-02")))).toEqual(["2026-01-31", "2026-02-02"]);
+		expect(dates(moveEnd(form({ dateEndStr: "2026-02-02" }), day("2026-01-31")))).toEqual(["2026-01-31", ""]);
+		expect(moveEnd(form(), day("2026-01-30"))).toBeNull();
+	});
+	it("stores an end on the start itself when it replaces one the form can't read", () => {
+		expect(dates(moveEnd(form({ unreadable: { dateEnd: "soon" } }), day("2026-01-31")))).toEqual(["2026-01-31", "2026-01-31"]);
 	});
 });
 

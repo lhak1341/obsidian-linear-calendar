@@ -34,7 +34,7 @@ export interface EventNotes {
 	/** Creates a note dated `date`. Omitted fields are left as the template (if any) set them. */
 	create(date: CalendarDay, options: CreateOptions): Promise<boolean>;
 	/** Rewrites an existing note's mapped fields in place (no rename, no move). Unlike `create`,
-	 *  an omitted field is cleared — the modal always submits its full current state — except an
+	 *  an omitted field is cleared — the form always submits its full current state — except an
 	 *  end or reminder date that can't be read, which is kept (see `applyFields`). */
 	update(filePath: string, date: CalendarDay, fields: EventFields): Promise<boolean>;
 	/** Applies a drag: writes the new span, carries the reminder forward by the same interval

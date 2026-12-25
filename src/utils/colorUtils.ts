@@ -9,7 +9,7 @@ import { categoryOf } from "./category";
  * order of first appearance, repeating past 8. Uncategorized items get UNCATEGORIZED.
  */
 export function buildTagColorMap(
-	items: CalendarItem[],
+	items: readonly Pick<CalendarItem, "tags">[],
 	colorMap: Record<string, TagHue>,
 ): Map<string, TagHue> {
 	const map = new Map<string, TagHue>();

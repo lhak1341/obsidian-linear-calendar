@@ -8,7 +8,7 @@ import { formatTagLabel } from "./tagUtils";
 export const UNCATEGORIZED = "__uncategorized__";
 
 /** An item's category: its first calendar subtag, else UNCATEGORIZED. */
-export function categoryOf(item: CalendarItem): string {
+export function categoryOf(item: Pick<CalendarItem, "tags">): string {
 	return item.tags?.[0] ?? UNCATEGORIZED;
 }
 

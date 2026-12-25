@@ -44,6 +44,8 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Day panel**: what tapping a day opens on a touch device: every item on that day that passes the category filter (those past the lane cap too), "Create event" on that day, and its daily note, opened or created. Both panels are `TapPanels`.
 
+**Capture bar** (`CaptureBar`, `view/CaptureBar.ts`): the create and edit form on a phone: a bar on top of the keyboard with close, the title and Create/Save on one line, and a row of chips under it (date, category, icon, description, remind, repeat yearly). A chip shows its value once set, and swaps the keyboard for its field's **picker**; repeat yearly only toggles. A tap outside closes an open picker, else a new event with no title; anything else takes the ×. Desktop and tablets use `CreateEventModal`. `openEventForm` chooses.
+
 **Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip, a day in a day list), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped by the range. In a day list a lane is a stripe's place across the line, kept over all its days.
 
 **Narrow calendar**: a year or strip too narrow for every day label. All days still fit; only days 1, 5, 10 … 30, today and a month change are labelled, and one-day bars are plain colour. The stylesheet decides (`--lc-narrow`), by the calendar's own width.

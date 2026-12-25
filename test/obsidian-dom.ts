@@ -32,6 +32,7 @@ if (typeof document !== "undefined") {
 		addClass(this: Element, ...classes: string[]) { this.classList.add(...classes); },
 		removeClass(this: Element, ...classes: string[]) { this.classList.remove(...classes); },
 		toggleClass(this: Element, cls: string, on: boolean) { this.classList.toggle(cls, on); },
+		hasClass(this: Element, cls: string) { return this.classList.contains(cls); },
 		setAttr(this: Element, name: string, value: string | number | boolean | null) {
 			if (value === null) this.removeAttribute(name);
 			else this.setAttribute(name, String(value));

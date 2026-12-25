@@ -86,11 +86,7 @@ export class CalendarRenderer {
 		this.callbacks = {
 			onDayDblClick: host.onDayDblClick,
 			onDayContextMenu: host.onDayContextMenu,
-			...createInteractions({
-				app: deps.app,
-				eventNotes: deps.eventNotes,
-				getSettings: deps.getSettings,
-			}),
+			...createInteractions(deps),
 		};
 		const { container, categoriesEl } = host;
 		this.gridRenderer = new GridRenderer(container);
