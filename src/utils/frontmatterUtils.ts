@@ -1,3 +1,9 @@
+/** A frontmatter value as text: a string as it is, a number as its digits (YAML reads an unquoted `1984` as a number). Undefined for anything else. */
+export function textValue(raw: unknown): string | undefined {
+	if (typeof raw === "number") return String(raw);
+	return typeof raw === "string" ? raw : undefined;
+}
+
 /** Coerces a raw frontmatter.tags value (array, single string/number, or absent) into a string[]. */
 export function coerceTags(raw: unknown): string[] {
 	if (Array.isArray(raw)) return (raw as unknown[]).map(String);

@@ -1,6 +1,6 @@
 import type { RawCalendarItem, ColumnMapping } from "../types";
 import { parseDateString } from "./calendarDay";
-import { coerceTags } from "./frontmatterUtils";
+import { coerceTags, textValue } from "./frontmatterUtils";
 
 export interface MappedDisplayFields {
 	/** All linear-calendar/ subtags present, in frontmatter order. Excludes the bare gate tag. */
@@ -35,17 +35,12 @@ export function extractDisplayFields(
 ): MappedDisplayFields {
 	const tags = coerceTags(frontmatter.tags).filter((t) => t.startsWith("linear-calendar/"));
 
-	const iconRaw = frontmatter[mapping.iconProp];
-	const icon =
-		mapping.iconProp && typeof iconRaw === "string"
-			? iconRaw
-			: undefined;
+	const icon = mapping.iconProp ? textValue(frontmatter[mapping.iconProp]) : undefined;
 
 	const anniversary =
 		mapping.anniversaryProp ? frontmatter[mapping.anniversaryProp] === true : false;
 
-	const descRaw = mapping.descriptionProp ? frontmatter[mapping.descriptionProp] : undefined;
-	const description = typeof descRaw === "string" && descRaw.trim() ? descRaw.trim() : undefined;
+	const description = (mapping.descriptionProp ? textValue(frontmatter[mapping.descriptionProp])?.trim() : undefined) || undefined;
 
 	return { tags, icon, anniversary, description };
 }
@@ -76,13 +71,7 @@ export function mapFrontmatterToItem(
 	// An end before the start is bad data; treat it as a single-day item rather than drawing a bar in the wrong months.
 	const dateEnd = parsedEnd !== null && parsedEnd >= dateStart ? parsedEnd : dateStart;
 
-	const titleRaw = frontmatter[mapping.titleProp];
-	const title =
-		mapping.titleProp === "__filename__"
-			? basename
-			: typeof titleRaw === "string"
-				? titleRaw
-				: basename;
+	const title = mapping.titleProp === "__filename__" ? basename : textValue(frontmatter[mapping.titleProp]) ?? basename;
 
 	const { tags: fmTags, icon, anniversary, description } = extractDisplayFields(frontmatter, mapping);
 	// Notes gated by an inline #linear-calendar/x tag still need a category.

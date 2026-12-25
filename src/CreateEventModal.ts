@@ -3,8 +3,8 @@ import type { EventNotes } from "./EventNotes";
 import type { PluginSettings } from "./types";
 import { IconField } from "./IconField";
 import { formatTagLabel } from "./utils/tagUtils";
-import { readEventFields, readUnreadableDates, type UnreadableDates } from "./eventFields";
-import { buildEventFields, emptyFormState, formStateFromFields, unreadableDateMessage } from "./eventForm";
+import { readEventFields, readUnreadableValues, type UnreadableValues } from "./eventFields";
+import { buildEventFields, emptyFormState, formStateFromFields, unreadableMessage } from "./eventForm";
 import type { EventFormState, RemindUnit } from "./eventForm";
 import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
 import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
@@ -35,14 +35,14 @@ export class CreateEventModal extends Modal {
 
 		const { date, fields } = readEventFields(fm, mapping);
 		const title = mapping.titleProp === "__filename__" ? file.basename : fields.title;
-		this.form = formStateFromFields(date, { ...fields, title }, this.form, readUnreadableDates(fm, mapping));
+		this.form = formStateFromFields(date, { ...fields, title }, this.form, readUnreadableValues(fm, mapping));
 	}
 
-	/** Adds the line saying what a save does with a date that can't be read; call the result when the form changes. */
-	private addUnreadableDateHint(field: keyof UnreadableDates): () => void {
+	/** Adds the line saying what a save does with a value the form can't show; call the result when the form changes. */
+	private addUnreadableHint(field: keyof UnreadableValues): () => void {
 		const el = this.contentEl.createEl("p", { cls: "setting-item-description lc-create-event-hint" });
 		const update = (): void => {
-			const message = unreadableDateMessage(this.form, field);
+			const message = unreadableMessage(this.form, field);
 			el.setText(message ?? "");
 			el.toggleClass("lc-hidden", message === null);
 		};
@@ -64,12 +64,15 @@ export class CreateEventModal extends Modal {
 				text.setValue(this.form.title).setPlaceholder("Untitled").onChange((value) => {
 					this.form.title = value;
 					this.updatePreview();
+					updateTitleHint();
 				});
 				if (this.isEditing && this.settings.defaultMapping.titleProp === "__filename__") {
 					text.setDisabled(true);
 					text.inputEl.title = "Derived from the filename — editing here has no effect.";
 				}
 			});
+
+		const updateTitleHint = this.addUnreadableHint("title");
 
 		const metaRow = contentEl.createDiv({ cls: "lc-create-event-row" });
 		const tagOptions = Object.keys(this.settings.colorMap).sort();
@@ -90,7 +93,10 @@ export class CreateEventModal extends Modal {
 			.then((setting) => {
 				new IconField(this.app, setting.controlEl, {
 					initialValue: this.form.icon,
-					onPreview: (val) => { this.form.icon = val; },
+					onPreview: (val) => {
+						this.form.icon = val;
+						updateIconHint();
+					},
 				});
 			});
 
@@ -112,7 +118,8 @@ export class CreateEventModal extends Modal {
 					updateEndHint();
 				});
 			});
-		const updateEndHint = this.addUnreadableDateHint("dateEnd");
+		const updateIconHint = this.addUnreadableHint("icon");
+		const updateEndHint = this.addUnreadableHint("dateEnd");
 		contentEl.createEl("p", {
 			cls: "setting-item-description lc-create-event-hint",
 			text: "Leave date end blank for a single-day event.",
@@ -193,7 +200,7 @@ export class CreateEventModal extends Modal {
 			amountInputEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
 			unitDropdownEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
 			exactDateEl.toggleClass("lc-hidden", this.form.remindMode !== "exact");
-			const updateRemindHint = this.addUnreadableDateHint("remindOn");
+			const updateRemindHint = this.addUnreadableHint("remindOn");
 		}
 
 		if (this.settings.defaultMapping.descriptionProp) {
@@ -203,8 +210,10 @@ export class CreateEventModal extends Modal {
 					text.inputEl.rows = 3;
 					text.setValue(this.form.description).onChange((value) => {
 						this.form.description = value;
+						updateDescriptionHint();
 					});
 				});
+			const updateDescriptionHint = this.addUnreadableHint("description");
 		}
 
 		this.filenamePreviewEl = contentEl.createDiv({ cls: "lc-create-event-filename" });

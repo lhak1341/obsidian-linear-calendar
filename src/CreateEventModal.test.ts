@@ -97,16 +97,28 @@ describe("editing a note", () => {
 		]);
 	});
 
+	/** The messages on screen about values the form can't show: a hidden one counts as absent. */
+	const messages = () => [...document.querySelectorAll("p")]
+		.filter((el) => !el.classList.contains("lc-hidden"))
+		.map((el) => el.textContent)
+		.filter((text) => text.startsWith("The note's"));
+
+	it.each([["Title", "title"], ["Icon", "icon"], ["Description", "description"]] as const)("says a %s that isn't text is kept while its field is blank", (label, prop) => {
+		const { update } = openForm({ path: "Events/Trip.md", frontmatter: { title: "Trip", datestart: "2026-03-05", [prop]: ["a", "b"] } });
+		expect(messages()).toEqual([expect.stringContaining(`${prop} (["a","b"])`)]);
+		fill(field(label), "typed");
+		expect(messages()).toEqual([]);
+		fill(field(label), "");
+		expect(messages()).toHaveLength(1);
+		press("Save");
+		expect(update.mock.calls[0][2][prop] || undefined).toBeUndefined();
+	});
+
 	describe("with an end and a reminder date the plugin can't read", () => {
 		const unreadable = () => ({
 			path: "Events/Trip.md",
 			frontmatter: { title: "Trip", datestart: "2026-03-05", dateend: "March 8, 2026", remindon: "next spring" },
 		});
-		/** The messages on screen: a hidden one counts as absent. */
-		const messages = () => [...document.querySelectorAll("p")]
-			.filter((el) => !el.classList.contains("lc-hidden"))
-			.map((el) => el.textContent)
-			.filter((text) => text.startsWith("The note's"));
 
 		it("says both are kept, and saves a new title without touching either", () => {
 			const { update } = openForm(unreadable());

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { buildEventFields, emptyFormState, formStateFromFields, unreadableDateMessage, type EventFormState } from "./eventForm";
-import { applyFields, readEventFields, readUnreadableDates, type EventFields, type Frontmatter } from "./eventFields";
+import { buildEventFields, emptyFormState, formStateFromFields, unreadableMessage, type EventFormState } from "./eventForm";
+import { applyFields, readEventFields, readUnreadableValues, type EventFields, type Frontmatter } from "./eventFields";
 import type { ColumnMapping } from "./types";
 import { day } from "../test/day";
 
@@ -100,7 +100,7 @@ describe("formStateFromFields", () => {
 });
 
 /** A note opened in the form, changed there, and saved: the whole path but the widgets and the vault. */
-describe("saving an edited note that holds a date the plugin can't read", () => {
+describe("saving an edited note", () => {
 	const mapping: ColumnMapping = {
 		titleProp: "title",
 		startDateProp: "dateStart",
@@ -110,11 +110,12 @@ describe("saving an edited note that holds a date the plugin can't read", () => 
 		descriptionProp: "description",
 		remindProp: "remindOn",
 	};
+	/** Dates the plugin can't read. */
 	const unreadable = { title: "Trip", dateStart: "2026-03-01", dateEnd: "March 5, 2026", remindOn: "next spring" };
 
 	function opened(fm: Frontmatter): EventFormState {
 		const { date, fields } = readEventFields(fm, mapping);
-		return formStateFromFields(date, fields, form(), readUnreadableDates(fm, mapping));
+		return formStateFromFields(date, fields, form(), readUnreadableValues(fm, mapping));
 	}
 
 	function saved(fm: Frontmatter, change: Partial<EventFormState>): Frontmatter {
@@ -153,22 +154,49 @@ describe("saving an edited note that holds a date the plugin can't read", () => 
 
 	it("says a date is kept, quoting it, until the form no longer keeps it", () => {
 		const state = opened(unreadable);
-		expect(unreadableDateMessage(state, "dateEnd")).toBe("The note's end date \"March 5, 2026\" can't be read, so it is kept. Enter a date to replace it.");
-		expect(unreadableDateMessage(state, "remindOn")).toBe("The note's reminder date \"next spring\" can't be read, so it is kept. Enter a date to replace it.");
-		expect(unreadableDateMessage({ ...state, dateEndStr: "2026-03-05" }, "dateEnd")).toBeNull();
-		expect(unreadableDateMessage({ ...state, remindStr: "2026-04-01" }, "remindOn")).toBeNull();
-		expect(unreadableDateMessage({ ...state, remindMode: "relative", remindAmount: "2" }, "remindOn")).toBeNull();
-		expect(unreadableDateMessage({ ...state, remindMode: "relative", remindAmount: "0" }, "remindOn")).toContain("is kept");
+		expect(unreadableMessage(state, "dateEnd")).toBe("The note's end date \"March 5, 2026\" can't be read, so it is kept. Enter a date to replace it.");
+		expect(unreadableMessage(state, "remindOn")).toBe("The note's reminder date \"next spring\" can't be read, so it is kept. Enter a date to replace it.");
+		expect(unreadableMessage({ ...state, dateEndStr: "2026-03-05" }, "dateEnd")).toBeNull();
+		expect(unreadableMessage({ ...state, remindStr: "2026-04-01" }, "remindOn")).toBeNull();
+		expect(unreadableMessage({ ...state, remindMode: "relative", remindAmount: "2" }, "remindOn")).toBeNull();
+		expect(unreadableMessage({ ...state, remindMode: "relative", remindAmount: "0" }, "remindOn")).toContain("is kept");
 	});
 	it("warns that a reminder switched off will be removed, whatever date its hidden field holds", () => {
 		const off = { ...opened(unreadable), remindEnabled: false, remindStr: "2026-04-01" };
-		expect(unreadableDateMessage(off, "remindOn")).toBe("The note's reminder date \"next spring\" will be removed when you save.");
+		expect(unreadableMessage(off, "remindOn")).toBe("The note's reminder date \"next spring\" will be removed when you save.");
 	});
 	it("says nothing about a readable or missing date", () => {
 		for (const fm of [{ ...unreadable, dateEnd: "2026-03-05", remindOn: "2026-04-01" }, { dateStart: "2026-03-01" }]) {
-			expect(unreadableDateMessage(opened(fm), "dateEnd")).toBeNull();
-			expect(unreadableDateMessage(opened(fm), "remindOn")).toBeNull();
-			expect(unreadableDateMessage({ ...opened(fm), remindEnabled: false }, "remindOn")).toBeNull();
+			expect(unreadableMessage(opened(fm), "dateEnd")).toBeNull();
+			expect(unreadableMessage(opened(fm), "remindOn")).toBeNull();
+			expect(unreadableMessage({ ...opened(fm), remindEnabled: false }, "remindOn")).toBeNull();
 		}
+	});
+
+	const notText = { title: [["Note"]], icon: ["mic"], description: true, dateStart: "2026-03-01" };
+
+	it("keeps a title, icon and description that aren't text when another field changed", () => {
+		expect(saved(notText, { dateEndStr: "2026-03-05" })).toMatchObject({ ...notText, dateEnd: "2026-03-05" });
+	});
+	it.each(["title", "icon", "description"] as const)("replaces a %s that isn't text with one typed in the field", (field) => {
+		expect(saved(notText, { [field]: "typed" })).toMatchObject({ ...notText, [field]: "typed" });
+	});
+	it("writes a number back as text", () => {
+		const numbers = { title: 1984, icon: 1, description: 0, dateStart: "2026-03-01" };
+		expect(opened(numbers)).toMatchObject({ title: "1984", icon: "1", description: "0" });
+		expect(saved(numbers, {})).toMatchObject({ title: "1984", icon: "1", description: "0" });
+	});
+	it("still clears a text or number whose field is blanked", () => {
+		const after = saved({ title: 1984, icon: "mic", description: "hi", dateStart: "2026-03-01" }, { title: "", icon: "", description: "" });
+		for (const prop of ["title", "icon", "description"]) expect(after).not.toHaveProperty(prop);
+	});
+	it("says a value that isn't text is kept, until its field holds something", () => {
+		const state = opened(notText);
+		expect(unreadableMessage(state, "title")).toBe('The note\'s title ([["Note"]]) isn\'t text, so it is kept. Enter a new one to replace it.');
+		expect(unreadableMessage(state, "icon")).toContain('icon (["mic"])');
+		expect(unreadableMessage(state, "description")).toContain("description (true)");
+		expect(unreadableMessage({ ...state, title: "typed" }, "title")).toBeNull();
+		expect(unreadableMessage({ ...state, title: " " }, "title")).toContain("is kept");
+		expect(unreadableMessage(opened(unreadable), "title")).toBeNull();
 	});
 });

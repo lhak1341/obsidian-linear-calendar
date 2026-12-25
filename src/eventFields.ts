@@ -1,7 +1,7 @@
 import type { ColumnMapping } from "./types";
 import { parseDateString, formatISODate, type CalendarDay } from "./utils/calendarDay";
 import { extractDisplayFields } from "./utils/frontmatterMapper";
-import { coerceTags, resolveCalendarTags } from "./utils/frontmatterUtils";
+import { coerceTags, resolveCalendarTags, textValue } from "./utils/frontmatterUtils";
 
 export type Frontmatter = Record<string, unknown>;
 
@@ -21,8 +21,11 @@ export interface EventFields {
 	remindOn?: CalendarDay | null;
 }
 
-/** What a note holds, as text, where an end or reminder date should be but can't be read. */
-export interface UnreadableDates {
+/** What a note holds, spelled out, in the fields the form can't show: text that isn't text, a date that can't be read. */
+export interface UnreadableValues {
+	title?: string;
+	icon?: string;
+	description?: string;
 	dateEnd?: string;
 	remindOn?: string;
 }
@@ -34,17 +37,27 @@ export function isUnreadableDate(value: unknown): boolean {
 	return parseDateString(value) === null;
 }
 
+/** Whether a frontmatter value is there but is neither text nor a number (a list, a checkbox, …). */
+function isUnreadableText(value: unknown): boolean {
+	return value !== undefined && value !== null && textValue(value) === undefined;
+}
+
 /**
  * Writes `fields` into `fm` through the column mapping. `merge` (create) leaves omitted
  * fields as they were, since a template may already have set them; `replace` (update)
- * clears them, since the caller submits the note's full state. An end or reminder date that
- * can't be read is the exception: the caller never saw it, so omitting it keeps it.
+ * clears them, since the caller submits the note's full state. A value that can't be
+ * read (`UnreadableValues`) is the exception: the caller never saw it, so omitting it keeps it.
  */
 export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: CalendarDay, fields: EventFields, mode: "merge" | "replace"): void {
 	const set = (prop: string, value: string | undefined): void => {
 		if (!prop) return;
 		if (value) fm[prop] = value;
 		else if (mode === "replace") delete fm[prop];
+	};
+	const setText = (prop: string, text: string | undefined): void => {
+		const value = text?.trim();
+		if (!value && isUnreadableText(fm[prop])) return;
+		set(prop, value);
 	};
 	const setDate = (prop: string, day: CalendarDay | null | undefined): void => {
 		if (day === undefined && isUnreadableDate(fm[prop])) return;
@@ -53,9 +66,9 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Calen
 
 	fm[mapping.startDateProp] = formatISODate(date);
 	setDate(mapping.endDateProp, fields.dateEnd);
-	if (mapping.titleProp !== "__filename__") set(mapping.titleProp, fields.title?.trim());
-	set(mapping.iconProp, fields.icon?.trim());
-	set(mapping.descriptionProp, fields.description?.trim());
+	if (mapping.titleProp !== "__filename__") setText(mapping.titleProp, fields.title);
+	setText(mapping.iconProp, fields.icon);
+	setText(mapping.descriptionProp, fields.description);
 	setDate(mapping.remindProp, fields.remindOn);
 	if (mapping.anniversaryProp && (fields.anniversary || mode === "replace")) {
 		fm[mapping.anniversaryProp] = !!fields.anniversary;
@@ -75,21 +88,20 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Calen
 
 /**
  * The inverse of `applyFields`: a note's start date (null if absent or unparseable) and its
- * `EventFields`, read through the column mapping. `title` is the raw frontmatter value, or
- * undefined when it is not a string (always so for `titleProp` `"__filename__"`, which is no
+ * `EventFields`, read through the column mapping. `title` is the frontmatter value, or
+ * undefined when it is not text or a number (always so for `titleProp` `"__filename__"`, which is no
  * frontmatter key) — the caller picks its own fallback (a filename, a date-prefix-stripped
  * filename, or blank).
  * `tag` is the first `linear-calendar/*` subtag; a note with only the bare gate tag has none.
  */
 export function readEventFields(fm: Frontmatter, mapping: ColumnMapping): { date: CalendarDay | null; fields: EventFields } {
 	const { tags, icon, anniversary, description } = extractDisplayFields(fm, mapping);
-	const titleRaw = fm[mapping.titleProp];
 	const dateEnd = mapping.endDateProp ? parseDateString(fm[mapping.endDateProp]) : null;
 	const remindOn = mapping.remindProp ? parseDateString(fm[mapping.remindProp]) : null;
 	return {
 		date: parseDateString(fm[mapping.startDateProp]),
 		fields: {
-			title: typeof titleRaw === "string" ? titleRaw : undefined,
+			title: textValue(fm[mapping.titleProp]),
 			tag: tags[0],
 			anniversary,
 			icon,
@@ -100,12 +112,18 @@ export function readEventFields(fm: Frontmatter, mapping: ColumnMapping): { date
 	};
 }
 
-/** The end and reminder dates `readEventFields` leaves out because they can't be read, for the edit form to show. */
-export function readUnreadableDates(fm: Frontmatter, mapping: ColumnMapping): UnreadableDates {
-	const read = (prop: string): string | undefined => {
+/** The values `readEventFields` leaves out because they can't be read, for the edit form to show. */
+export function readUnreadableValues(fm: Frontmatter, mapping: ColumnMapping): UnreadableValues {
+	const read = (prop: string, isUnreadable: (value: unknown) => boolean): string | undefined => {
 		const value = prop ? fm[prop] : undefined;
-		if (!isUnreadableDate(value)) return undefined;
+		if (!isUnreadable(value)) return undefined;
 		return typeof value === "string" ? value : JSON.stringify(value);
 	};
-	return { dateEnd: read(mapping.endDateProp), remindOn: read(mapping.remindProp) };
+	return {
+		title: read(mapping.titleProp, isUnreadableText),
+		icon: read(mapping.iconProp, isUnreadableText),
+		description: read(mapping.descriptionProp, isUnreadableText),
+		dateEnd: read(mapping.endDateProp, isUnreadableDate),
+		remindOn: read(mapping.remindProp, isUnreadableDate),
+	};
 }

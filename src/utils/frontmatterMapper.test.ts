@@ -115,9 +115,14 @@ describe("mapFrontmatterToItem — title", () => {
 		expect(item?.title).toBe("My Event");
 	});
 
-	it("falls back to basename when title prop is missing or not a string", () => {
-		const item = map({ start: "2024-01-01", title: 42, tags: ["linear-calendar"] });
-		expect(item?.title).toBe("note");
+	it("falls back to basename when title prop is missing or not text", () => {
+		expect(map({ start: "2024-01-01", tags: ["linear-calendar"] })?.title).toBe("note");
+		expect(map({ start: "2024-01-01", title: ["a"], tags: ["linear-calendar"] })?.title).toBe("note");
+	});
+
+	it("reads a number as text", () => {
+		expect(map({ start: "2024-01-01", title: 1984, tags: ["linear-calendar"] })?.title).toBe("1984");
+		expect(map({ start: "2024-01-01", title: 0, tags: ["linear-calendar"] })?.title).toBe("0");
 	});
 });
 
@@ -144,9 +149,15 @@ describe("mapFrontmatterToItem — tags/icon/anniversary/description", () => {
 		expect(item?.icon).toBe("cake");
 	});
 
-	it("leaves icon undefined when not a string", () => {
-		const item = map({ start: "2024-01-01", tags: ["linear-calendar"], icon: 1 });
+	it("leaves icon and description undefined when not text", () => {
+		const item = map({ start: "2024-01-01", tags: ["linear-calendar"], icon: ["cake"], description: true });
 		expect(item?.icon).toBeUndefined();
+		expect(item?.description).toBeUndefined();
+	});
+
+	it("reads a number as text in icon and description", () => {
+		const item = map({ start: "2024-01-01", tags: ["linear-calendar"], icon: 1, description: 42 });
+		expect(item).toMatchObject({ icon: "1", description: "42" });
 	});
 
 	it("sets anniversary true only on exact boolean true", () => {

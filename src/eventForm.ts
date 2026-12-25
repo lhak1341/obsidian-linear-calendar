@@ -1,4 +1,4 @@
-import type { EventFields, UnreadableDates } from "./eventFields";
+import type { EventFields, UnreadableValues } from "./eventFields";
 import { addDays, addMonthsClamped, formatISODate, parseDateString, type CalendarDay } from "./utils/calendarDay";
 
 export type RemindUnit = "days" | "weeks" | "months" | "years";
@@ -17,8 +17,8 @@ export interface EventFormState {
 	remindStr: string;
 	remindAmount: string;
 	remindUnit: RemindUnit;
-	/** The dates the edited note holds but the form can't show. A save keeps them unless a new date replaces them or the reminder is off. */
-	unreadable: UnreadableDates;
+	/** What the edited note holds but the form can't show. A save keeps it unless a new value replaces it or, for the reminder, it is off. */
+	unreadable: UnreadableValues;
 }
 
 export type BuiltEventFields =
@@ -95,10 +95,13 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
 	};
 }
 
-/** The message to show under a date field: what a save does with the note's unreadable value. Null when there is none or a new date replaces it. */
-export function unreadableDateMessage(state: EventFormState, field: keyof UnreadableDates): string | null {
+/** The message to show under a field: what a save does with the note's unreadable value. Null when there is none or a new value replaces it. */
+export function unreadableMessage(state: EventFormState, field: keyof UnreadableValues): string | null {
 	const value = state.unreadable[field];
 	if (value === undefined) return null;
+	if (field === "title" || field === "icon" || field === "description") {
+		return state[field].trim() ? null : `The note's ${field} (${value}) isn't text, so it is kept. Enter a new one to replace it.`;
+	}
 	const kept = (name: string) => `The note's ${name} "${value}" can't be read, so it is kept. Enter a date to replace it.`;
 	if (field === "dateEnd") return parseInput(state.dateEndStr) === undefined ? kept("end date") : null;
 	if (!state.remindEnabled) return `The note's reminder date "${value}" will be removed when you save.`;
@@ -114,7 +117,7 @@ export function formStateFromFields(
 	date: CalendarDay | null | undefined,
 	fields: EventFields,
 	base: EventFormState,
-	unreadable: UnreadableDates = {},
+	unreadable: UnreadableValues = {},
 ): EventFormState {
 	const remindStr = fields.remindOn != null ? formatISODate(fields.remindOn) : unreadable.remindOn !== undefined ? "" : undefined;
 	return {

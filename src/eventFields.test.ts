@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ColumnMapping } from "./types";
-import { applyFields, readEventFields, readUnreadableDates, type EventFields, type Frontmatter } from "./eventFields";
+import { applyFields, readEventFields, readUnreadableValues, type EventFields, type Frontmatter } from "./eventFields";
 import { day } from "../test/day";
 
 const mapping: ColumnMapping = {
@@ -57,8 +57,9 @@ describe("readEventFields", () => {
 		expect(readEventFields(fm, { ...mapping, titleProp: "__filename__" }).fields.title).toBeUndefined();
 	});
 
-	it("leaves the title undefined when the value is not a string", () => {
-		expect(readEventFields({ title: 5 }, mapping).fields.title).toBeUndefined();
+	it("leaves the title undefined when the value is not text, and reads a number as text", () => {
+		expect(readEventFields({ title: ["a"] }, mapping).fields.title).toBeUndefined();
+		expect(readEventFields({ title: 5 }, mapping).fields.title).toBe("5");
 	});
 
 	it("reads the first calendar subtag as the tag, and none for the bare gate tag", () => {
@@ -76,19 +77,29 @@ describe("readEventFields", () => {
 	});
 });
 
-describe("readUnreadableDates", () => {
+describe("readUnreadableValues", () => {
 	it("returns what the note holds where a date can't be read, as text", () => {
-		expect(readUnreadableDates({ dateEnd: "March 5, 2026", remindOn: 2026 }, mapping)).toEqual({ dateEnd: "March 5, 2026", remindOn: "2026" });
-		expect(readUnreadableDates({ dateEnd: ["2026-03-05"], remindOn: "2026-02-30" }, mapping))
+		expect(readUnreadableValues({ dateEnd: "March 5, 2026", remindOn: 2026 }, mapping)).toEqual({ dateEnd: "March 5, 2026", remindOn: "2026" });
+		expect(readUnreadableValues({ dateEnd: ["2026-03-05"], remindOn: "2026-02-30" }, mapping))
 			.toEqual({ dateEnd: '["2026-03-05"]', remindOn: "2026-02-30" });
 	});
 
 	it("leaves out a readable, empty or missing date", () => {
-		expect(readUnreadableDates({ dateEnd: "2026-03-05", remindOn: null }, mapping)).toEqual({});
-		expect(readUnreadableDates({ dateEnd: " " }, mapping)).toEqual({});
+		expect(readUnreadableValues({ dateEnd: "2026-03-05", remindOn: null }, mapping)).toEqual({});
+		expect(readUnreadableValues({ dateEnd: " " }, mapping)).toEqual({});
+	});
+
+	it("returns a title, icon and description that aren't text", () => {
+		expect(readUnreadableValues({ title: [["Note"]], icon: ["mic"], description: true }, mapping))
+			.toEqual({ title: '[["Note"]]', icon: '["mic"]', description: "true" });
+	});
+
+	it("leaves out a title, icon and description that are text, a number, empty or missing", () => {
+		expect(readUnreadableValues({ title: 1984, icon: "mic", description: null }, mapping)).toEqual({});
+		expect(readUnreadableValues({ title: "" }, mapping)).toEqual({});
 	});
 
 	it("leaves out a date whose property is unmapped", () => {
-		expect(readUnreadableDates({ "": "soon" }, { ...mapping, endDateProp: "", remindProp: "" })).toEqual({});
+		expect(readUnreadableValues({ "": "soon" }, { ...mapping, endDateProp: "", remindProp: "" })).toEqual({});
 	});
 });
