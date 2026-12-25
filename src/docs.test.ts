@@ -65,9 +65,9 @@ const defined = (name: string) => {
 	return sources.some((s) => word.test(s));
 };
 
-/** A doc path resolves against the doc's folder, `src/` or the repo root. */
+/** A doc path resolves against the doc's folder, `src/` or the repo root. Never into gitignored `temp/`: a clone and CI lack it. */
 const resolves = (doc: string, path: string) =>
-	[dirname(doc), src, root].some((base) => existsSync(join(base, path)));
+	!path.startsWith("temp/") && [dirname(doc), src, root].some((base) => existsSync(join(base, path)));
 
 describe("docs that describe code", () => {
 	for (const doc of docs) {
