@@ -7,7 +7,8 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 - They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`; the phone and tablet, through their views in `PhoneCalendarView.test.ts`, which sets the stub's `Platform`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the settings tab's in `settings.test.ts`.
 - Pin what opens, writes or hides the wrong thing when it breaks, for new UI too. Not class names, colours, tooltip position or whole-DOM snapshots; find a form field by its label.
 - Write a day as `day("2026-03-01")` (`test/day.ts`), never `new Date(…)` or arithmetic on what `day()` returns, so a change of day type changes one helper. The fake clock is an instant, not a day: set it with `new Date("2026-06-15T12:00:00")`.
-- happy-dom lays nothing out: every width is 0, so a drag test supplies the grid's `clientWidth`. A missing DOM helper goes in `test/obsidian-dom.ts`, a missing Obsidian class in `test/obsidian-stub.ts`.
+- happy-dom lays nothing out, so a test of a decision made from layout supplies the numbers: the grid's `clientWidth` for a drag, line heights for which day a scroll leaves on top (`PhoneCalendarView.test.ts`). "It needs layout" is no reason to leave such a decision to a live check: that is how the anchoring bug below got past the first tests.
+- Shared fakes and finders are in `test/calendarWorld.ts`. A missing DOM helper goes in `test/obsidian-dom.ts`, a missing Obsidian class in `test/obsidian-stub.ts`.
 - Still live: metadata-cache timing, bar positions, container queries, sticky headers, tooltip placement, a strip in the dashboard and its resize, touch, native menus, and a real mouse drag when `DragHandler` or the grid's CSS changes.
 
 ## Bar placement lives in `utils/barLayout.ts`
@@ -52,12 +53,12 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 ## Touch devices: a day list on phones, tap panels everywhere
 
-- `main.ts` registers `PhoneCalendarView` instead of `LinearCalendarView` when `Platform.isPhone`, under the same view type; it carries the saved `year` and `rowHeight` through untouched. It hosts a `DayList`, which is `CalendarRenderer`'s counterpart, not a mode of it: its lines grow with their items, so any change redraws the whole list and holds the line at the top in place: the first one below the pinned month label, never the container's own top, where the line above is still behind the label. Past midnight the list follows today only if today was that line.
-- A tablet gets the desktop layout. `CalendarRenderer` makes `TapPanels` when `Platform.isMobile` and passes them to `GridRenderer` (`onDayTap`) and `BarRenderer` (`onItemTap`), where a tap replaces every other gesture: no drag, menu, double-click or tooltip. Obsidian sends a long press as `contextmenu`, so that is swallowed.
-- `TapPanels` takes hues from the calendar that opens it (`hueOf`): automatic hues depend on every item the calendar covers, so a map built from one day's items would colour them differently.
-- A panel is an Obsidian `Modal` outside the view's root, so its content carries `lk-root` for the hues.
+- On `Platform.isPhone`, `main.ts` registers `PhoneCalendarView` (hosting a `DayList`) in `LinearCalendarView`'s place, under the same view type; it carries the saved `year` and `rowHeight` through untouched.
+- `DayList` lines grow with their items, so any change redraws the whole list and holds the top line in place. Measure "top" from below the pinned month label: at the container's own top the line is still hidden behind it, and anchoring there moved today off screen. Past midnight the list follows today only if today was the top line.
 - A tab opened in the background has no size and cannot scroll, so `DayList` remembers that today is pending and `onResize` finishes it.
-- `styles.src.css` has rules for `.calendar-bar`, `.lc-day-num` and `.lc-category-name` under narrow `@media`/`@container` queries; the phone's elements use their own `lc-list-*`, `lc-phone-*` and `lc-panel-*` classes so none of those reach them.
+- A tablet gets the desktop layout. `CalendarRenderer` makes `TapPanels` when `Platform.isMobile`, and a tap (`onDayTap`, `onItemTap`) replaces every other gesture. Obsidian sends a long press as `contextmenu`, so that is swallowed.
+- `TapPanels` takes hues from the calendar that opens it (`hueOf`): automatic hues depend on every item the calendar covers, so one day's items would colour them differently.
+- Phone elements use only `lc-list-*`, `lc-phone-*` and `lc-panel-*` classes: the narrow `@media`/`@container` rules on the shared desktop classes would hide or shrink them.
 
 ## Repaints: CalendarRenderer keeps itself fresh
 
