@@ -54,12 +54,15 @@ export class TapPanels {
 		this.interactions = createInteractions(deps);
 	}
 
-	/** Shows the item. Opening its note, editing it and promoting a reminder each take a second tap. */
-	openItem(item: CalendarItem): void {
+	/**
+	 * Shows the item. Opening its note, editing it and promoting a reminder each take a second tap.
+	 * `hue` is for a caller that draws days the calendar does not cover.
+	 */
+	openItem(item: CalendarItem, hue = this.source.hueOf(item)): void {
 		const { title, dates, tagLabels, ageLabel, description } = describeItem(item);
 		new Panel(this.deps.app, title, (panel) => {
 			const meta = panel.contentEl.createDiv({ cls: "lc-panel-meta" });
-			this.drawSwatch(meta, item);
+			this.drawSwatch(meta, item, hue);
 			meta.createSpan({ text: [dates, ...tagLabels, ...(ageLabel ? [ageLabel] : [])].join(" · ") });
 			if (description) panel.contentEl.createDiv({ cls: "lc-panel-description", text: description });
 
@@ -84,7 +87,7 @@ export class TapPanels {
 			if (items.length === 0) panel.contentEl.createDiv({ cls: "lc-panel-empty", text: "Nothing on this day." });
 			for (const item of items) {
 				const row = panel.contentEl.createEl("button", { cls: "lc-panel-row" });
-				this.drawSwatch(row, item);
+				this.drawSwatch(row, item, this.source.hueOf(item));
 				row.createSpan({ cls: "lc-item-title", text: item.title });
 				if (item.dateEnd > day) row.createSpan({ cls: "lc-panel-note", text: `until ${formatEndLabel(item.dateEnd, day)}` });
 				row.addEventListener("click", () => {
@@ -105,9 +108,9 @@ export class TapPanels {
 	}
 
 	/** The item's icon on its hue. */
-	private drawSwatch(parent: HTMLElement, item: CalendarItem): void {
+	private drawSwatch(parent: HTMLElement, item: CalendarItem, hue: TagHue): void {
 		const swatch = parent.createSpan({ cls: "lc-panel-swatch" });
-		swatch.style.setProperty("--lc-hue", hueColour(this.source.hueOf(item)));
+		swatch.style.setProperty("--lc-hue", hueColour(hue));
 		drawItemIcon(swatch, item, this.deps.getSettings().iconMap, "lc-panel-swatch-icon");
 	}
 }

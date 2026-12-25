@@ -1,5 +1,5 @@
 import { hueColour } from "../constants";
-import { MONTH_NAMES, addDays, today, type CalendarDay } from "../utils/calendarDay";
+import { addDays, daysInMonth, formatDayLabel, today, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { edgeStripWindow, resolveRange, windowEnd, type DayWindow } from "../utils/viewRange";
 import type { DaysInView, SliceDays } from "./DayList";
 
@@ -9,16 +9,18 @@ export interface EdgeStripHost {
 	onTravel: (day: CalendarDay) => void;
 }
 
-/** A one-day mark is drawn two days tall, about 4px: one day is hard to see. */
-const MIN_MARK_DAYS = 2;
-
 /**
- * Twelve months down the phone's right edge (`edgeStripWindow`): items as coloured marks and a box
- * over the days in view. A tap or a drag travels. Everything sits at a percentage of the strip's
- * height, so a resize needs no redraw.
+ * Twelve months down the phone's right edge (`edgeStripWindow`): each month's number, items longer
+ * than a day as coloured marks, and a box over the days in view. A tap or a drag travels, with the
+ * day named beside the finger. Everything sits at a percentage of the strip's height, so a resize
+ * needs no redraw.
  */
 export class EdgeStrip {
+	/** Takes the touches: wider than what it shows. */
 	private el: HTMLElement;
+	private monthsEl: HTMLElement;
+	/** The day under the finger, during a drag only. */
+	private dayEl: HTMLElement;
 	private boxEl: HTMLElement | null = null;
 	private window: DayWindow | null = null;
 	private stale = true;
@@ -30,9 +32,12 @@ export class EdgeStrip {
 		// Hidden from screen readers: the full-screen year offers the same months as real buttons.
 		// data-ignore-swipe keeps Obsidian's sidebar swipe off it.
 		this.el = parent.createDiv({ cls: "lc-strip", attr: { "aria-hidden": "true", "data-ignore-swipe": "true" } });
+		this.monthsEl = this.el.createDiv({ cls: "lc-strip-months" });
+		this.dayEl = this.el.createDiv({ cls: "lc-strip-day" });
 
 		this.el.addEventListener("pointerdown", (evt) => {
 			this.dragging = true;
+			this.el.addClass("lc-strip-dragging");
 			this.el.setPointerCapture(evt.pointerId);
 			this.travel(evt);
 		});
@@ -41,6 +46,7 @@ export class EdgeStrip {
 		});
 		const release = () => {
 			this.dragging = false;
+			this.el.removeClass("lc-strip-dragging");
 			this.follow(this.inView);
 		};
 		this.el.addEventListener("pointerup", release);
@@ -66,26 +72,25 @@ export class EdgeStrip {
 	private draw(window: DayWindow): void {
 		this.window = window;
 		this.stale = false;
-		this.el.empty();
+		this.monthsEl.empty();
 		const range = resolveRange({ kind: "window", ...window });
 		const place = (el: HTMLElement, column: number): void => {
 			el.style.top = `${(column / window.days) * 100}%`;
 		};
 
-		for (const { month, dayOfMonth, column } of range.rows[0].cells) {
+		for (const { date, month, dayOfMonth, column } of range.rows[0].cells) {
 			if (dayOfMonth !== 1) continue;
-			const monthEl = this.el.createDiv({ cls: "lc-strip-month", text: MONTH_NAMES[month].charAt(0) });
+			const monthEl = this.monthsEl.createDiv({ cls: "lc-strip-month", text: String(month + 1) });
 			monthEl.toggleClass("lc-strip-january", month === 0);
 			place(monthEl, column);
+			monthEl.style.height = `${(daysInMonth(yearOf(date), month) / window.days) * 100}%`;
 		}
 
 		const { items, hueOf } = this.host.slice(range.first, range.last);
-		const drawn = items.map((item) => {
-			const shortest = addDays(item.dateStart, MIN_MARK_DAYS - 1);
-			return item.dateEnd < shortest ? { ...item, dateEnd: shortest } : item;
-		});
-		for (const { segment: { item, startDay, endDay }, lane } of range.layoutBars(drawn).placementsFor(0)) {
-			const mark = this.el.createDiv({ cls: "lc-strip-mark" });
+		// One-day items would be confetti over the long ones, which give a year its shape.
+		const long = items.filter((item) => item.dateEnd > item.dateStart);
+		for (const { segment: { item, startDay, endDay }, lane } of range.layoutBars(long).placementsFor(0)) {
+			const mark = this.monthsEl.createDiv({ cls: "lc-strip-mark" });
 			place(mark, startDay - 1);
 			mark.style.height = `${((endDay - startDay + 1) / window.days) * 100}%`;
 			mark.style.setProperty("--lc-lane", String(lane));
@@ -94,8 +99,8 @@ export class EdgeStrip {
 		}
 
 		const now = range.locate(today());
-		if (now) place(this.el.createDiv({ cls: "lc-strip-today" }), now.column);
-		this.boxEl = this.el.createDiv({ cls: "lc-strip-view" });
+		if (now) place(this.monthsEl.createDiv({ cls: "lc-strip-today" }), now.column);
+		this.boxEl = this.monthsEl.createDiv({ cls: "lc-strip-view" });
 	}
 
 	/** The box covers the days in view that the strip has; it is hidden when it has none. */
@@ -113,6 +118,9 @@ export class EdgeStrip {
 		if (!this.window || height === 0) return;
 		const { start, days } = this.window;
 		const column = Math.floor(((clientY - top) / height) * days);
-		this.host.onTravel(addDays(start, Math.min(Math.max(column, 0), days - 1)));
+		const day = addDays(start, Math.min(Math.max(column, 0), days - 1));
+		this.dayEl.setText(formatDayLabel(day));
+		this.dayEl.style.setProperty("--lc-day-top", `${((day - start) / days) * 100}%`);
+		this.host.onTravel(day);
 	}
 }

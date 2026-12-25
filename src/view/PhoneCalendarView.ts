@@ -53,10 +53,11 @@ export class PhoneCalendarView extends ItemView {
 		const list: DayList = new DayList(this.deps, {
 			container,
 			hiddenCategories: this.hiddenCategories,
-			onMonthTap: (year) => openYearOverview(this.deps.app, year, {
+			onMonthTap: (top) => openYearOverview(this.deps.app, top, {
 				slice: (first, last) => list.slice(first, last),
 				iconMap: () => this.deps.getSettings().iconMap,
-				onPick: (monthStart) => list.goToDay(monthStart),
+				onGoTo: (day) => list.goToDay(day),
+				onItemTap: (item, hue) => list.openItem(item, hue),
 			}),
 			afterRender: () => {
 				applyFontRoles(contentEl, this.deps.getSettings());

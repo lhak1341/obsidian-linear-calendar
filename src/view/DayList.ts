@@ -1,6 +1,6 @@
 import { hueColour } from "../constants";
 import type { CalendarItem, TagHue } from "../types";
-import { addDays, formatEndLabel, formatISODate, today, yearOf, type CalendarDay } from "../utils/calendarDay";
+import { addDays, formatEndLabel, formatISODate, monthsBetween, today, yearOf, type CalendarDay } from "../utils/calendarDay";
 import { categoryLabel, categoryOf, countByCategory, toggleCategory, visibleItems } from "../utils/category";
 import { buildTagColorMap, hueOfCategory } from "../utils/colorUtils";
 import { dayListAround, dayListOfYear, resolveRange, type RangeCell, type ResolvedRange } from "../utils/viewRange";
@@ -39,8 +39,8 @@ export interface DayListHost {
 	container: HTMLElement;
 	/** The host's set, so it can persist it; `toggle` changes it in place. */
 	hiddenCategories: Set<string>;
-	/** A tap on a month's name, which stays pinned over its days. */
-	onMonthTap: (year: number) => void;
+	/** A tap on a month's name, which stays pinned over its days: the top line's day, or the month's first when that is in another. */
+	onMonthTap: (day: CalendarDay) => void;
 	/** Runs after every render, before the list is scrolled back into place. */
 	afterRender?: () => void;
 	/** Runs when other days may be in view: after a scroll, a render, going to a day and a resize. Null while the list has no size. */
@@ -138,7 +138,10 @@ export class DayList {
 			if (cell.monthStart) {
 				monthEl = container.createDiv({ cls: "lc-list-month" });
 				const labelEl = monthEl.createEl("button", { cls: "lc-list-month-label", text: label });
-				labelEl.addEventListener("click", () => this.host.onMonthTap(yearOf(cell.date)));
+				labelEl.addEventListener("click", () => {
+					const top = this.topLine()?.day ?? cell.date;
+					this.host.onMonthTap(monthsBetween(top, cell.date) === 0 ? top : cell.date);
+				});
 				monthLanes = 0;
 			}
 			const lineEl = this.drawLine(monthEl, cell);
@@ -200,6 +203,11 @@ export class DayList {
 			items: visibleItems(items, this.host.hiddenCategories),
 			hueOf: (item) => hueOfCategory(hues, categoryOf(item)),
 		};
+	}
+
+	/** Opens the item's details panel, also for an item outside the run. */
+	openItem(item: CalendarItem, hue: TagHue): void {
+		this.panels.openItem(item, hue);
 	}
 
 	/** The host calls it when its size changes, which includes first being shown. */
