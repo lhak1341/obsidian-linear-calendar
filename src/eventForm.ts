@@ -1,4 +1,4 @@
-import type { EventFields } from "./eventFields";
+import type { EventFields, UnreadableDates } from "./eventFields";
 import { addDays, addMonthsClamped, formatISODate, parseDateString, type CalendarDay } from "./utils/calendarDay";
 
 export type RemindUnit = "days" | "weeks" | "months" | "years";
@@ -17,6 +17,8 @@ export interface EventFormState {
 	remindStr: string;
 	remindAmount: string;
 	remindUnit: RemindUnit;
+	/** The dates the edited note holds but the form can't show. A save keeps them unless a new date replaces them or the reminder is off. */
+	unreadable: UnreadableDates;
 }
 
 export type BuiltEventFields =
@@ -39,6 +41,7 @@ export function emptyFormState(date: CalendarDay): EventFormState {
 		remindStr: "",
 		remindAmount: "",
 		remindUnit: "days",
+		unreadable: {},
 	};
 }
 
@@ -55,11 +58,15 @@ function addToDate(date: CalendarDay, amount: number, unit: RemindUnit): Calenda
 	}
 }
 
+function remindAmount(state: EventFormState): number | undefined {
+	const amount = Number(state.remindAmount);
+	return Number.isFinite(amount) && amount > 0 ? amount : undefined;
+}
+
 function remindDate(state: EventFormState, eventDate: CalendarDay): CalendarDay | undefined {
 	if (state.remindMode === "exact") return parseInput(state.remindStr);
-	const amount = Number(state.remindAmount);
-	if (!Number.isFinite(amount) || amount <= 0) return undefined;
-	return addToDate(eventDate, amount, state.remindUnit);
+	const amount = remindAmount(state);
+	return amount === undefined ? undefined : addToDate(eventDate, amount, state.remindUnit);
 }
 
 /**
@@ -71,6 +78,8 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
 	if (date === undefined) return { ok: false };
 	const dateEnd = parseInput(state.dateEndStr);
 	if (dateEnd !== undefined && dateEnd < date) return { ok: false, error: "End date is before the start date." };
+	const remindOn = remindProp && state.remindEnabled ? remindDate(state, date) : undefined;
+	const removeUnreadable = state.unreadable.remindOn !== undefined && !state.remindEnabled;
 	return {
 		ok: true,
 		date,
@@ -81,16 +90,33 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
 			anniversary: state.anniversary,
 			dateEnd,
 			description: state.description || undefined,
-			remindOn: remindProp && state.remindEnabled ? remindDate(state, date) : undefined,
+			remindOn: remindOn ?? (removeUnreadable ? null : undefined),
 		},
 	};
 }
 
+/** The message to show under a date field: what a save does with the note's unreadable value. Null when there is none or a new date replaces it. */
+export function unreadableDateMessage(state: EventFormState, field: keyof UnreadableDates): string | null {
+	const value = state.unreadable[field];
+	if (value === undefined) return null;
+	const kept = (name: string) => `The note's ${name} "${value}" can't be read, so it is kept. Enter a date to replace it.`;
+	if (field === "dateEnd") return parseInput(state.dateEndStr) === undefined ? kept("end date") : null;
+	if (!state.remindEnabled) return `The note's reminder date "${value}" will be removed when you save.`;
+	const entered = state.remindMode === "exact" ? parseInput(state.remindStr) : remindAmount(state);
+	return entered === undefined ? kept("reminder date") : null;
+}
+
 /**
  * Note fields → form, laid over `base` (what the form shows for anything the note lacks).
- * A stored reminder is always shown as an exact date.
+ * A stored reminder is always shown as an exact date, left empty when it is `unreadable`.
  */
-export function formStateFromFields(date: CalendarDay | null | undefined, fields: EventFields, base: EventFormState): EventFormState {
+export function formStateFromFields(
+	date: CalendarDay | null | undefined,
+	fields: EventFields,
+	base: EventFormState,
+	unreadable: UnreadableDates = {},
+): EventFormState {
+	const remindStr = fields.remindOn != null ? formatISODate(fields.remindOn) : unreadable.remindOn !== undefined ? "" : undefined;
 	return {
 		...base,
 		title: fields.title ?? "",
@@ -100,8 +126,7 @@ export function formStateFromFields(date: CalendarDay | null | undefined, fields
 		description: fields.description || base.description,
 		dateStr: date != null ? formatISODate(date) : base.dateStr,
 		dateEndStr: fields.dateEnd !== undefined ? formatISODate(fields.dateEnd) : base.dateEndStr,
-		...(fields.remindOn !== undefined
-			? { remindEnabled: true, remindMode: "exact" as const, remindStr: formatISODate(fields.remindOn) }
-			: {}),
+		...(remindStr !== undefined ? { remindEnabled: true, remindMode: "exact" as const, remindStr } : {}),
+		unreadable,
 	};
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ColumnMapping } from "./types";
-import { applyFields, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
+import { applyFields, readEventFields, readUnreadableDates, type EventFields, type Frontmatter } from "./eventFields";
 import { day } from "../test/day";
 
 const mapping: ColumnMapping = {
@@ -73,5 +73,22 @@ describe("readEventFields", () => {
 		const { fields } = readEventFields({ dateEnd: "2026-03-03", remindOn: "2026-02-25", "": "2026-01-01" }, bare);
 		expect(fields.dateEnd).toBeUndefined();
 		expect(fields.remindOn).toBeUndefined();
+	});
+});
+
+describe("readUnreadableDates", () => {
+	it("returns what the note holds where a date can't be read, as text", () => {
+		expect(readUnreadableDates({ dateEnd: "March 5, 2026", remindOn: 2026 }, mapping)).toEqual({ dateEnd: "March 5, 2026", remindOn: "2026" });
+		expect(readUnreadableDates({ dateEnd: ["2026-03-05"], remindOn: "2026-02-30" }, mapping))
+			.toEqual({ dateEnd: '["2026-03-05"]', remindOn: "2026-02-30" });
+	});
+
+	it("leaves out a readable, empty or missing date", () => {
+		expect(readUnreadableDates({ dateEnd: "2026-03-05", remindOn: null }, mapping)).toEqual({});
+		expect(readUnreadableDates({ dateEnd: " " }, mapping)).toEqual({});
+	});
+
+	it("leaves out a date whose property is unmapped", () => {
+		expect(readUnreadableDates({ "": "soon" }, { ...mapping, endDateProp: "", remindProp: "" })).toEqual({});
 	});
 });

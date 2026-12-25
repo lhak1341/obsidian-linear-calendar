@@ -156,6 +156,36 @@ describe("move", () => {
 		expect("dateEnd" in fm).toBe(false);
 	});
 
+	it("keeps an end and a reminder that can't be read", async () => {
+		const v = makeVault();
+		v.addFile("Archive/note.md", { dateStart: "2026-03-01", dateEnd: "March 5, 2026", remindOn: "next spring" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		await notes.move("Archive/note.md", day("2026-03-01"), day("2026-03-02"), day("2026-03-02"));
+
+		expect(v.disk.get("Archive/note.md")).toEqual({ dateStart: "2026-03-02", dateEnd: "March 5, 2026", remindOn: "next spring" });
+	});
+
+	it("replaces an end that can't be read when the bar is stretched over several days", async () => {
+		const v = makeVault();
+		v.addFile("Archive/note.md", { dateStart: "2026-03-01", dateEnd: "March 5, 2026" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		await notes.move("Archive/note.md", day("2026-03-01"), day("2026-03-01"), day("2026-03-03"));
+
+		expect(v.disk.get("Archive/note.md")).toEqual({ dateStart: "2026-03-01", dateEnd: "2026-03-03" });
+	});
+
+	it("moves a readable end of a single-day event along with its start", async () => {
+		const v = makeVault();
+		v.addFile("Archive/note.md", { dateStart: "2026-03-01", dateEnd: "2026-03-01" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		await notes.move("Archive/note.md", day("2026-03-01"), day("2026-03-02"), day("2026-03-02"));
+
+		expect(v.disk.get("Archive/note.md")!.dateEnd).toBe("2026-03-02");
+	});
+
 	it("renames a new-event note whose filename starts with the old date", async () => {
 		const v = makeVault();
 		v.addFile("Events/2026-03-01 Talk.md", { dateStart: "2026-03-01" });

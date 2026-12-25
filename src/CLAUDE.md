@@ -79,11 +79,12 @@
 
 - `eventFields.ts` holds `EventFields` and its two mirror images: `applyFields` writes them into frontmatter, `readEventFields` reads `{ date, fields }` back. `title` comes back undefined when the note has none — callers choose the fallback (filename, prefix-stripped filename, blank). They differ on purpose, so don't fold them into one shared read: `promoteReminder` strips the date prefix so the new note, named `{date} {title}`, doesn't get two prefixes; the edit modal shows the raw basename because its title input is disabled in filename mode and nothing is written back. `tag` is the first `linear-calendar/*` subtag; a bare-gate-tag note has none, which `create` writes back as the bare tag.
 - `eventForm.ts` is the form side of that codec: `buildEventFields` (form state → `EventFields`, with the end-before-start check and relative/exact reminder maths) and `formStateFromFields` (the reverse, for edit prefill). `CreateEventModal` holds widgets and one `EventFormState`; put validation and reminder rules in `eventForm.ts`, not the modal. A new form field also goes in the full note in `CreateEventModal.test.ts`: `EventNotes.update` clears what the form omits, and the test only notices losing a field its note has.
+- A save must not lose what the form can't show: `update` clears a blank field, and a value the form couldn't read looks blank. So such a value needs its own path through all three steps: read it, show it, keep it. Done for further calendar subtags (`applyFields` keeps them) and for end and reminder dates (`isUnreadableDate`; `move` keeps such an end too, unless the new span is several days). Not done for a title, icon or description that isn't text: `title: 1984` is deleted by any save. An unreadable reminder opens switched on with an empty date; on without a usable date keeps it, off removes it (`remindOn: null`). `unreadableDateMessage` states what `buildEventFields` will do, so change them together.
 - `EventNotes` (`EventNotes.ts`) is the only writer of event-note frontmatter:
   `create`/`update`/`move`/`promoteReminder`. `create()` takes `CreateOptions` (=
   `EventFields` + a **required** `openAfterCreate`); `update()` takes plain `EventFields`
   and never opens anything. `create` merges (omitted field untouched, a template may have
-  set it); `update` replaces (omitted field cleared). Every verb resolves only after the
+  set it); `update` replaces (omitted field cleared, an unreadable date aside). Every verb resolves only after the
   metadata cache reflects the write, never throws, and resolves `false` after a log + Notice.
   Omitting `openAfterCreate` is a type error, so nothing to remember — the default-`true`
   that silently auto-opened notes for internal callers (bit twice: e915cfc, f6e9234) no

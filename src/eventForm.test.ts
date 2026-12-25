@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { buildEventFields, emptyFormState, formStateFromFields, type EventFormState } from "./eventForm";
-import type { EventFields } from "./eventFields";
+import { buildEventFields, emptyFormState, formStateFromFields, unreadableDateMessage, type EventFormState } from "./eventForm";
+import { applyFields, readEventFields, readUnreadableDates, type EventFields, type Frontmatter } from "./eventFields";
+import type { ColumnMapping } from "./types";
 import { day } from "../test/day";
 
 const withRemind = { remindProp: "remindOn" };
@@ -95,5 +96,79 @@ describe("formStateFromFields", () => {
 		const date = day("2026-01-01");
 		const out = buildEventFields(formStateFromFields(date, fields, base), withRemind);
 		expect(out).toEqual({ ok: true, date, fields });
+	});
+});
+
+/** A note opened in the form, changed there, and saved: the whole path but the widgets and the vault. */
+describe("saving an edited note that holds a date the plugin can't read", () => {
+	const mapping: ColumnMapping = {
+		titleProp: "title",
+		startDateProp: "dateStart",
+		endDateProp: "dateEnd",
+		iconProp: "icon",
+		anniversaryProp: "anniversary",
+		descriptionProp: "description",
+		remindProp: "remindOn",
+	};
+	const unreadable = { title: "Trip", dateStart: "2026-03-01", dateEnd: "March 5, 2026", remindOn: "next spring" };
+
+	function opened(fm: Frontmatter): EventFormState {
+		const { date, fields } = readEventFields(fm, mapping);
+		return formStateFromFields(date, fields, form(), readUnreadableDates(fm, mapping));
+	}
+
+	function saved(fm: Frontmatter, change: Partial<EventFormState>): Frontmatter {
+		const out = buildEventFields({ ...opened(fm), ...change }, withRemind);
+		if (!out.ok) throw new Error("expected ok");
+		const after = { ...fm };
+		applyFields(after, mapping, out.date, out.fields, "replace");
+		return after;
+	}
+
+	it("keeps both dates when only the title changed", () => {
+		expect(saved(unreadable, { title: "Holiday" })).toMatchObject({ title: "Holiday", dateEnd: "March 5, 2026", remindOn: "next spring" });
+	});
+	it("replaces a kept end with a date typed in the field", () => {
+		expect(saved(unreadable, { dateEndStr: "2026-03-05" })).toMatchObject({ dateEnd: "2026-03-05", remindOn: "next spring" });
+	});
+	it("replaces a kept reminder with a date typed in the field", () => {
+		expect(saved(unreadable, { remindStr: "2026-04-01" })).toMatchObject({ dateEnd: "March 5, 2026", remindOn: "2026-04-01" });
+	});
+	it("opens an unreadable reminder switched on, with an empty exact date", () => {
+		expect(opened(unreadable)).toMatchObject({ remindEnabled: true, remindMode: "exact", remindStr: "" });
+	});
+	it("keeps the reminder while it is on without a usable amount", () => {
+		expect(saved(unreadable, { remindMode: "relative", remindAmount: "0" }).remindOn).toBe("next spring");
+	});
+	it("removes the reminder when it is off", () => {
+		const after = saved(unreadable, { remindEnabled: false });
+		expect(after).not.toHaveProperty("remindOn");
+		expect(after.dateEnd).toBe("March 5, 2026");
+	});
+	it("still clears a readable date when its field is blanked", () => {
+		const after = saved({ ...unreadable, dateEnd: "2026-03-05", remindOn: "2026-04-01" }, { dateEndStr: "", remindStr: "" });
+		expect(after).not.toHaveProperty("dateEnd");
+		expect(after).not.toHaveProperty("remindOn");
+	});
+
+	it("says a date is kept, quoting it, until the form no longer keeps it", () => {
+		const state = opened(unreadable);
+		expect(unreadableDateMessage(state, "dateEnd")).toBe("The note's end date \"March 5, 2026\" can't be read, so it is kept. Enter a date to replace it.");
+		expect(unreadableDateMessage(state, "remindOn")).toBe("The note's reminder date \"next spring\" can't be read, so it is kept. Enter a date to replace it.");
+		expect(unreadableDateMessage({ ...state, dateEndStr: "2026-03-05" }, "dateEnd")).toBeNull();
+		expect(unreadableDateMessage({ ...state, remindStr: "2026-04-01" }, "remindOn")).toBeNull();
+		expect(unreadableDateMessage({ ...state, remindMode: "relative", remindAmount: "2" }, "remindOn")).toBeNull();
+		expect(unreadableDateMessage({ ...state, remindMode: "relative", remindAmount: "0" }, "remindOn")).toContain("is kept");
+	});
+	it("warns that a reminder switched off will be removed, whatever date its hidden field holds", () => {
+		const off = { ...opened(unreadable), remindEnabled: false, remindStr: "2026-04-01" };
+		expect(unreadableDateMessage(off, "remindOn")).toBe("The note's reminder date \"next spring\" will be removed when you save.");
+	});
+	it("says nothing about a readable or missing date", () => {
+		for (const fm of [{ ...unreadable, dateEnd: "2026-03-05", remindOn: "2026-04-01" }, { dateStart: "2026-03-01" }]) {
+			expect(unreadableDateMessage(opened(fm), "dateEnd")).toBeNull();
+			expect(unreadableDateMessage(opened(fm), "remindOn")).toBeNull();
+			expect(unreadableDateMessage({ ...opened(fm), remindEnabled: false }, "remindOn")).toBeNull();
+		}
 	});
 });

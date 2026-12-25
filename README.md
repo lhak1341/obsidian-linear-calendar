@@ -25,7 +25,7 @@ icon: briefcase
 2. **A start date**, as `YYYY-MM-DD`, in `datestart`. A time after it is ignored.
 3. **Optionally**, an end date in `dateend` and an icon name in `icon`. Without an end date the note is a single-day marker.
 
-A note that misses the first two is left out without a warning, so check them first when something doesn't appear. An end date that comes before the start, or one that can't be read, is treated as a single day.
+A note that misses the first two is left out without a warning, so check them first when something doesn't appear. An end date that comes before the start, or one that can't be read, is treated as a single day. Editing or moving the note keeps an end or reminder date that can't be read, until you enter or drag out a new one, or switch the reminder off in the form.
 
 The property names are the defaults. If your notes already use others, change them under *Frontmatter properties* in settings.
 

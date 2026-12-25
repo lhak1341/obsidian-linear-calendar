@@ -6,7 +6,7 @@ interface TemplaterPlugin {
 type AppWithPlugins = App & { plugins?: { getPlugin(id: string): TemplaterPlugin | null } };
 import type { PluginSettings } from "./types";
 import { parseDateString, formatISODate, carryDateForward, type CalendarDay } from "./utils/calendarDay";
-import { applyFields, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
+import { applyFields, isUnreadableDate, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
 import {
 	datePrefix, eventNoteConfig, fileBaseName, freePath, hasDatePrefix, isEventNotePath, stripDatePrefix,
 	type EventNoteConfig,
@@ -34,9 +34,11 @@ export interface EventNotes {
 	/** Creates a note dated `date`. Omitted fields are left as the template (if any) set them. */
 	create(date: CalendarDay, options: CreateOptions): Promise<boolean>;
 	/** Rewrites an existing note's mapped fields in place (no rename, no move). Unlike `create`,
-	 *  an omitted field is cleared — the modal always submits its full current state. */
+	 *  an omitted field is cleared — the modal always submits its full current state — except an
+	 *  end or reminder date that can't be read, which is kept (see `applyFields`). */
 	update(filePath: string, date: CalendarDay, fields: EventFields): Promise<boolean>;
-	/** Applies a drag: writes the new span, carries the reminder forward by the same interval,
+	/** Applies a drag: writes the new span, carries the reminder forward by the same interval
+	 *  (one that can't be read stays, and so does such an end unless the new span is several days),
 	 *  and renames the note when its filename carries the old date prefix. */
 	move(filePath: string, oldStart: CalendarDay, newStart: CalendarDay, newEnd: CalendarDay): Promise<boolean>;
 	/** Promotes a reminder ghost into a real note: duplicates the source note at `filePath` onto
@@ -126,7 +128,8 @@ export class ObsidianEventNotes implements EventNotes {
 
 			await this.write(file, (fm) => {
 				fm[mapping.startDateProp] = formatISODate(newStart);
-				if (newStart !== newEnd || fm[mapping.endDateProp]) {
+				const end = fm[mapping.endDateProp];
+				if (newStart !== newEnd || (end && !isUnreadableDate(end))) {
 					fm[mapping.endDateProp] = formatISODate(newEnd);
 				}
 				if (mapping.remindProp) {
@@ -160,7 +163,7 @@ export class ObsidianEventNotes implements EventNotes {
 
 			const { date: oldDateStart, fields: read } = readEventFields(fm, mapping);
 			const oldRemindOn = read.remindOn;
-			if (oldDateStart === null || oldRemindOn === undefined) {
+			if (oldDateStart === null || oldRemindOn == null) {
 				throw new Error("source note has no valid start/remind date");
 			}
 

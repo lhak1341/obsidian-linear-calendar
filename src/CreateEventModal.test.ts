@@ -97,6 +97,67 @@ describe("editing a note", () => {
 		]);
 	});
 
+	describe("with an end and a reminder date the plugin can't read", () => {
+		const unreadable = () => ({
+			path: "Events/Trip.md",
+			frontmatter: { title: "Trip", datestart: "2026-03-05", dateend: "March 8, 2026", remindon: "next spring" },
+		});
+		/** The messages on screen: a hidden one counts as absent. */
+		const messages = () => [...document.querySelectorAll("p")]
+			.filter((el) => !el.classList.contains("lc-hidden"))
+			.map((el) => el.textContent)
+			.filter((text) => text.startsWith("The note's"));
+
+		it("says both are kept, and saves a new title without touching either", () => {
+			const { update } = openForm(unreadable());
+			expect(messages()).toEqual([expect.stringContaining('end date "March 8, 2026"'), expect.stringContaining('reminder date "next spring"')]);
+			fill(field("Title"), "Holiday");
+			press("Save");
+			// An absent field leaves an unreadable date alone; null would clear the reminder.
+			expect(update.mock.calls).toEqual([
+				["Events/Trip.md", day("2026-03-05"), { title: "Holiday", anniversary: false, openAfterCreate: false }],
+			]);
+		});
+
+		it("drops the end's message while the field holds a date", () => {
+			openForm(unreadable());
+			fill(field("Date end"), "2026-03-08");
+			expect(messages()).toEqual([expect.stringContaining("reminder date")]);
+			fill(field("Date end"), "");
+			expect(messages()).toHaveLength(2);
+		});
+
+		const reminderMessage = () => messages().find((text) => text.includes("reminder date"));
+
+		it("follows the reminder's own controls", () => {
+			openForm(unreadable());
+			const [, , exactDate] = document.querySelectorAll<HTMLInputElement>("input[type=date]");
+			fill(exactDate, "2026-04-01");
+			expect(reminderMessage()).toBeUndefined();
+			fill(dropdownOffering("In…"), "relative");
+			expect(reminderMessage()).toContain("is kept");
+			fill(document.querySelector<HTMLInputElement>("input[type=number]")!, "2");
+			expect(reminderMessage()).toBeUndefined();
+		});
+
+		it("warns when the reminder is switched off, and removes it on save", () => {
+			const { update } = openForm(unreadable());
+			field("Remind me").click();
+			expect(reminderMessage()).toContain("will be removed");
+			press("Save");
+			expect(update.mock.calls[0][2].remindOn).toBeNull();
+		});
+
+		it("keeps the reminder when it is switched off and on again", () => {
+			const { update } = openForm(unreadable());
+			field("Remind me").click();
+			field("Remind me").click();
+			expect(reminderMessage()).toContain("is kept");
+			press("Save");
+			expect(update.mock.calls[0][2].remindOn).toBeUndefined();
+		});
+	});
+
 	it("writes back the same fields after every field is retyped as it is shown", () => {
 		const { update } = openForm(note("linear-calendar/work"));
 		// Catches a field that shows one value and stores another, which an untouched form hides.

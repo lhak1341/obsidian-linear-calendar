@@ -3,8 +3,8 @@ import type { EventNotes } from "./EventNotes";
 import type { PluginSettings } from "./types";
 import { IconField } from "./IconField";
 import { formatTagLabel } from "./utils/tagUtils";
-import { readEventFields } from "./eventFields";
-import { buildEventFields, emptyFormState, formStateFromFields } from "./eventForm";
+import { readEventFields, readUnreadableDates, type UnreadableDates } from "./eventFields";
+import { buildEventFields, emptyFormState, formStateFromFields, unreadableDateMessage } from "./eventForm";
 import type { EventFormState, RemindUnit } from "./eventForm";
 import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
 import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
@@ -35,7 +35,19 @@ export class CreateEventModal extends Modal {
 
 		const { date, fields } = readEventFields(fm, mapping);
 		const title = mapping.titleProp === "__filename__" ? file.basename : fields.title;
-		this.form = formStateFromFields(date, { ...fields, title }, this.form);
+		this.form = formStateFromFields(date, { ...fields, title }, this.form, readUnreadableDates(fm, mapping));
+	}
+
+	/** Adds the line saying what a save does with a date that can't be read; call the result when the form changes. */
+	private addUnreadableDateHint(field: keyof UnreadableDates): () => void {
+		const el = this.contentEl.createEl("p", { cls: "setting-item-description lc-create-event-hint" });
+		const update = (): void => {
+			const message = unreadableDateMessage(this.form, field);
+			el.setText(message ?? "");
+			el.toggleClass("lc-hidden", message === null);
+		};
+		update();
+		return update;
 	}
 
 	onOpen(): void {
@@ -97,8 +109,10 @@ export class CreateEventModal extends Modal {
 				text.inputEl.type = "date";
 				text.setValue(this.form.dateEndStr).onChange((value) => {
 					this.form.dateEndStr = value;
+					updateEndHint();
 				});
 			});
+		const updateEndHint = this.addUnreadableDateHint("dateEnd");
 		contentEl.createEl("p", {
 			cls: "setting-item-description lc-create-event-hint",
 			text: "Leave date end blank for a single-day event.",
@@ -124,6 +138,7 @@ export class CreateEventModal extends Modal {
 				.addToggle((toggle) =>
 					toggle.setValue(this.form.remindEnabled).onChange((value) => {
 						this.form.remindEnabled = value;
+						updateRemindHint();
 						remindControls.toggleClass("lc-hidden", !value);
 					}),
 				);
@@ -143,6 +158,7 @@ export class CreateEventModal extends Modal {
 							amountInputEl.toggleClass("lc-hidden", !isRelative);
 							unitDropdownEl.toggleClass("lc-hidden", !isRelative);
 							exactDateEl.toggleClass("lc-hidden", isRelative);
+							updateRemindHint();
 						}),
 				)
 				.addText((text) => {
@@ -151,6 +167,7 @@ export class CreateEventModal extends Modal {
 					text.inputEl.addClass("lc-remind-amount");
 					text.setPlaceholder("4").onChange((value) => {
 						this.form.remindAmount = value;
+						updateRemindHint();
 					});
 					amountInputEl = text.inputEl;
 				})
@@ -169,12 +186,14 @@ export class CreateEventModal extends Modal {
 					text.inputEl.type = "date";
 					text.setValue(this.form.remindStr).onChange((value) => {
 						this.form.remindStr = value;
+						updateRemindHint();
 					});
 					exactDateEl = text.inputEl;
 				});
 			amountInputEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
 			unitDropdownEl.toggleClass("lc-hidden", this.form.remindMode !== "relative");
 			exactDateEl.toggleClass("lc-hidden", this.form.remindMode !== "exact");
+			const updateRemindHint = this.addUnreadableDateHint("remindOn");
 		}
 
 		if (this.settings.defaultMapping.descriptionProp) {
