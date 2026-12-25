@@ -4,6 +4,12 @@ export function textValue(raw: unknown): string | undefined {
 	return typeof raw === "string" ? raw : undefined;
 }
 
+/** A frontmatter value as a yes or no: a checkbox as it is, and the text "true" or "yes" in any case (YAML reads `yes` as text). Undefined for anything else. */
+export function flagValue(raw: unknown): boolean | undefined {
+	if (typeof raw === "boolean") return raw;
+	return typeof raw === "string" && /^\s*(true|yes)\s*$/i.test(raw) ? true : undefined;
+}
+
 /** Coerces a raw frontmatter.tags value (array, single string/number, or absent) into a string[]. */
 export function coerceTags(raw: unknown): string[] {
 	if (Array.isArray(raw)) return (raw as unknown[]).map(String);

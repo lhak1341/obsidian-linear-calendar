@@ -4,7 +4,7 @@ import type { PluginSettings } from "./types";
 import { IconField } from "./IconField";
 import { formatTagLabel } from "./utils/tagUtils";
 import { readEventFields, readUnreadableValues, type UnreadableValues } from "./eventFields";
-import { buildEventFields, emptyFormState, formStateFromFields, unreadableMessage } from "./eventForm";
+import { buildEventFields, emptyFormState, formStateFromFields, moveAnniversarySwitch, unreadableMessage } from "./eventForm";
 import type { EventFormState, RemindUnit } from "./eventForm";
 import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
 import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
@@ -130,9 +130,11 @@ export class CreateEventModal extends Modal {
 			.setDesc("Repeats on the same date every subsequent year.")
 			.addToggle((toggle) =>
 				toggle.setValue(this.form.anniversary).onChange((value) => {
-					this.form.anniversary = value;
+					this.form = moveAnniversarySwitch(this.form, value);
+					updateAnniversaryHint();
 				}),
 			);
+		const updateAnniversaryHint = this.addUnreadableHint("anniversary");
 
 		if (this.settings.defaultMapping.remindProp) {
 			let amountInputEl!: HTMLInputElement;

@@ -114,6 +114,20 @@ describe("editing a note", () => {
 		expect(update.mock.calls[0][2][prop] || undefined).toBeUndefined();
 	});
 
+	it("says an anniversary it can't read is kept, until the switch is moved", () => {
+		const unreadable = { path: "Events/Trip.md", frontmatter: { title: "Trip", datestart: "2026-03-05", anniversary: "monthly" } };
+		const untouched = openForm(unreadable);
+		expect(messages()).toEqual([expect.stringContaining('anniversary value "monthly"')]);
+		press("Save");
+		expect(untouched.update.mock.calls[0][2].anniversary).toBeUndefined();
+
+		const moved = openForm(unreadable);
+		field("Anniversary").click();
+		expect(messages()).toEqual([]);
+		press("Save");
+		expect(moved.update.mock.calls[0][2].anniversary).toBe(true);
+	});
+
 	describe("with an end and a reminder date the plugin can't read", () => {
 		const unreadable = () => ({
 			path: "Events/Trip.md",

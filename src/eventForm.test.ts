@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildEventFields, emptyFormState, formStateFromFields, unreadableMessage, type EventFormState } from "./eventForm";
+import { buildEventFields, emptyFormState, formStateFromFields, moveAnniversarySwitch, unreadableMessage, type EventFormState } from "./eventForm";
 import { applyFields, readEventFields, readUnreadableValues, type EventFields, type Frontmatter } from "./eventFields";
 import type { ColumnMapping } from "./types";
 import { day } from "../test/day";
@@ -198,5 +198,32 @@ describe("saving an edited note", () => {
 		expect(unreadableMessage({ ...state, title: "typed" }, "title")).toBeNull();
 		expect(unreadableMessage({ ...state, title: " " }, "title")).toContain("is kept");
 		expect(unreadableMessage(opened(unreadable), "title")).toBeNull();
+	});
+
+	const monthly = { title: "Trip", dateStart: "2026-03-01", anniversary: "monthly" };
+
+	it("keeps an anniversary it can't read when another field changed", () => {
+		expect(saved(monthly, { title: "Holiday" })).toMatchObject({ title: "Holiday", anniversary: "monthly" });
+	});
+	it("writes true or false once the switch was moved", () => {
+		const on = moveAnniversarySwitch(opened(monthly), true);
+		expect(saved(monthly, on).anniversary).toBe(true);
+		expect(saved(monthly, moveAnniversarySwitch(on, false)).anniversary).toBe(false);
+	});
+	it("opens a yes switched on, and writes it back as true", () => {
+		const yes = { ...monthly, anniversary: "yes" };
+		expect(opened(yes).anniversary).toBe(true);
+		expect(saved(yes, {}).anniversary).toBe(true);
+	});
+	it("still writes false for a note with no anniversary, or a true one switched off", () => {
+		expect(saved({ title: "Trip", dateStart: "2026-03-01" }, {}).anniversary).toBe(false);
+		const yes = { ...monthly, anniversary: true };
+		expect(saved(yes, moveAnniversarySwitch(opened(yes), false)).anniversary).toBe(false);
+	});
+	it("says an anniversary it can't read is kept, until the switch is moved", () => {
+		const state = opened(monthly);
+		expect(unreadableMessage(state, "anniversary")).toBe("The note's anniversary value \"monthly\" can't be read, so it is kept. Move the switch to replace it.");
+		expect(unreadableMessage(moveAnniversarySwitch(state, true), "anniversary")).toBeNull();
+		expect(unreadableMessage(opened(unreadable), "anniversary")).toBeNull();
 	});
 });

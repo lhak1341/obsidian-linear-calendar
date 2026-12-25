@@ -160,9 +160,12 @@ describe("mapFrontmatterToItem — tags/icon/anniversary/description", () => {
 		expect(item).toMatchObject({ icon: "1", description: "42" });
 	});
 
-	it("sets anniversary true only on exact boolean true", () => {
-		const item = map({ start: "2024-01-01", tags: ["linear-calendar"], anniversary: true });
-		expect(item?.anniversary).toBe(true);
+	it.each([true, "true", "yes", "Yes", " TRUE "])("repeats a note whose anniversary is %j", (anniversary) => {
+		expect(map({ start: "2024-01-01", tags: ["linear-calendar"], anniversary })?.anniversary).toBe(true);
+	});
+
+	it.each([false, "no", "monthly", 1, ["yes"], null, ""])("does not repeat a note whose anniversary is %j", (anniversary) => {
+		expect(map({ start: "2024-01-01", tags: ["linear-calendar"], anniversary })?.anniversary).toBeUndefined();
 	});
 
 	it("leaves anniversary undefined (not false) when absent", () => {

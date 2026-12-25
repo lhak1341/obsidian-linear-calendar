@@ -1,6 +1,6 @@
 import type { RawCalendarItem, ColumnMapping } from "../types";
 import { parseDateString } from "./calendarDay";
-import { coerceTags, textValue } from "./frontmatterUtils";
+import { coerceTags, flagValue, textValue } from "./frontmatterUtils";
 
 export interface MappedDisplayFields {
 	/** All linear-calendar/ subtags present, in frontmatter order. Excludes the bare gate tag. */
@@ -37,8 +37,7 @@ export function extractDisplayFields(
 
 	const icon = mapping.iconProp ? textValue(frontmatter[mapping.iconProp]) : undefined;
 
-	const anniversary =
-		mapping.anniversaryProp ? frontmatter[mapping.anniversaryProp] === true : false;
+	const anniversary = mapping.anniversaryProp ? flagValue(frontmatter[mapping.anniversaryProp]) ?? false : false;
 
 	const description = (mapping.descriptionProp ? textValue(frontmatter[mapping.descriptionProp])?.trim() : undefined) || undefined;
 

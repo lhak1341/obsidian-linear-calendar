@@ -1,7 +1,7 @@
 import type { ColumnMapping } from "./types";
 import { parseDateString, formatISODate, type CalendarDay } from "./utils/calendarDay";
 import { extractDisplayFields } from "./utils/frontmatterMapper";
-import { coerceTags, resolveCalendarTags, textValue } from "./utils/frontmatterUtils";
+import { coerceTags, flagValue, resolveCalendarTags, textValue } from "./utils/frontmatterUtils";
 
 export type Frontmatter = Record<string, unknown>;
 
@@ -10,6 +10,7 @@ export interface EventFields {
 	title?: string;
 	/** Full subtag, e.g. "linear-calendar/work". Omit for the bare "linear-calendar" gate tag. */
 	tag?: string;
+	/** Omitted means no, except that a replace then keeps a value that can't be read. */
 	anniversary?: boolean;
 	icon?: string;
 	dateEnd?: CalendarDay;
@@ -21,25 +22,32 @@ export interface EventFields {
 	remindOn?: CalendarDay | null;
 }
 
-/** What a note holds, spelled out, in the fields the form can't show: text that isn't text, a date that can't be read. */
+/** What a note holds, spelled out, in the fields the form can't show: text that isn't text, a date or an anniversary that can't be read. */
 export interface UnreadableValues {
 	title?: string;
 	icon?: string;
 	description?: string;
+	anniversary?: string;
 	dateEnd?: string;
 	remindOn?: string;
 }
 
+function isEmpty(value: unknown): boolean {
+	return value === undefined || value === null || (typeof value === "string" && !value.trim());
+}
+
 /** Whether a frontmatter value is there but is no date the plugin can read. Empty counts as not there. */
 export function isUnreadableDate(value: unknown): boolean {
-	if (value === undefined || value === null) return false;
-	if (typeof value === "string" && !value.trim()) return false;
-	return parseDateString(value) === null;
+	return !isEmpty(value) && parseDateString(value) === null;
+}
+
+function isUnreadableFlag(value: unknown): boolean {
+	return !isEmpty(value) && flagValue(value) === undefined;
 }
 
 /** Whether a frontmatter value is there but is neither text nor a number (a list, a checkbox, …). */
 function isUnreadableText(value: unknown): boolean {
-	return value !== undefined && value !== null && textValue(value) === undefined;
+	return !isEmpty(value) && textValue(value) === undefined;
 }
 
 /**
@@ -70,7 +78,8 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Calen
 	setText(mapping.iconProp, fields.icon);
 	setText(mapping.descriptionProp, fields.description);
 	setDate(mapping.remindProp, fields.remindOn);
-	if (mapping.anniversaryProp && (fields.anniversary || mode === "replace")) {
+	const keepAnniversary = fields.anniversary === undefined && isUnreadableFlag(fm[mapping.anniversaryProp]);
+	if (mapping.anniversaryProp && !keepAnniversary && (fields.anniversary || mode === "replace")) {
 		fm[mapping.anniversaryProp] = !!fields.anniversary;
 	}
 
@@ -123,6 +132,7 @@ export function readUnreadableValues(fm: Frontmatter, mapping: ColumnMapping): U
 		title: read(mapping.titleProp, isUnreadableText),
 		icon: read(mapping.iconProp, isUnreadableText),
 		description: read(mapping.descriptionProp, isUnreadableText),
+		anniversary: read(mapping.anniversaryProp, isUnreadableFlag),
 		dateEnd: read(mapping.endDateProp, isUnreadableDate),
 		remindOn: read(mapping.remindProp, isUnreadableDate),
 	};

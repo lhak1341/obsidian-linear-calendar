@@ -99,6 +99,12 @@ describe("readUnreadableValues", () => {
 		expect(readUnreadableValues({ title: "" }, mapping)).toEqual({});
 	});
 
+	it("returns an anniversary that is neither a checkbox nor a yes", () => {
+		expect(readUnreadableValues({ anniversary: "monthly" }, mapping)).toEqual({ anniversary: "monthly" });
+		expect(readUnreadableValues({ anniversary: 1 }, mapping)).toEqual({ anniversary: "1" });
+		for (const anniversary of [true, false, "yes", "True", null, ""]) expect(readUnreadableValues({ anniversary }, mapping)).toEqual({});
+	});
+
 	it("leaves out a date whose property is unmapped", () => {
 		expect(readUnreadableValues({ "": "soon" }, { ...mapping, endDateProp: "", remindProp: "" })).toEqual({});
 	});

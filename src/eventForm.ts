@@ -17,7 +17,7 @@ export interface EventFormState {
 	remindStr: string;
 	remindAmount: string;
 	remindUnit: RemindUnit;
-	/** What the edited note holds but the form can't show. A save keeps it unless a new value replaces it or, for the reminder, it is off. */
+	/** What the edited note holds but the form can't show. A save keeps it unless a new value replaces it, the reminder is off, or the anniversary switch was moved. */
 	unreadable: UnreadableValues;
 }
 
@@ -87,12 +87,17 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
 			title: state.title,
 			tag: state.tag || undefined,
 			icon: state.icon || undefined,
-			anniversary: state.anniversary,
+			anniversary: state.unreadable.anniversary === undefined ? state.anniversary : undefined,
 			dateEnd,
 			description: state.description || undefined,
 			remindOn: remindOn ?? (removeUnreadable ? null : undefined),
 		},
 	};
+}
+
+/** The form after the user moved the anniversary switch: its position now replaces a value the form couldn't read. */
+export function moveAnniversarySwitch(state: EventFormState, anniversary: boolean): EventFormState {
+	return { ...state, anniversary, unreadable: { ...state.unreadable, anniversary: undefined } };
 }
 
 /** The message to show under a field: what a save does with the note's unreadable value. Null when there is none or a new value replaces it. */
@@ -102,6 +107,7 @@ export function unreadableMessage(state: EventFormState, field: keyof Unreadable
 	if (field === "title" || field === "icon" || field === "description") {
 		return state[field].trim() ? null : `The note's ${field} (${value}) isn't text, so it is kept. Enter a new one to replace it.`;
 	}
+	if (field === "anniversary") return `The note's anniversary value "${value}" can't be read, so it is kept. Move the switch to replace it.`;
 	const kept = (name: string) => `The note's ${name} "${value}" can't be read, so it is kept. Enter a date to replace it.`;
 	if (field === "dateEnd") return parseInput(state.dateEndStr) === undefined ? kept("end date") : null;
 	if (!state.remindEnabled) return `The note's reminder date "${value}" will be removed when you save.`;
