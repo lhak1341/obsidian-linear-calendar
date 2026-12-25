@@ -1,6 +1,6 @@
 import { App, setIcon } from "obsidian";
 import { IconSuggest } from "@lhak/style/obsidian-helpers";
-import { allLucideIconNames, getLucideIconTags, resolveLucideIconId } from "./lucide-icons";
+import { getLucideIconTags, lucideIconNames, resolveLucideIconId } from "./lucide-icons";
 
 interface IconFieldOptions {
 	initialValue?: string;
@@ -23,23 +23,25 @@ export class IconField {
 			attr: { type: "text", placeholder: options.placeholder ?? "Icon name", value: options.initialValue ?? "" },
 		});
 		this.previewEl = wrap.createSpan({ cls: "lc-icon-preview" });
-		if (options.initialValue) setIcon(this.previewEl, resolveLucideIconId(options.initialValue));
+		this.drawPreview(options.initialValue);
 
-		// The shared picker, fed LCAL's full offline Lucide set and its search tags.
-		new IconSuggest(app, this.inputEl, {
-			names: allLucideIconNames,
-			tags: getLucideIconTags,
-			iconId: resolveLucideIconId,
-		});
+		// The shared picker, limited to Lucide (its default offers every registered icon) and searchable by tag.
+		new IconSuggest(app, this.inputEl, { names: lucideIconNames, tags: getLucideIconTags });
 
 		this.inputEl.addEventListener("input", () => {
 			const value = this.inputEl.value.trim();
-			this.previewEl.empty();
-			if (value) setIcon(this.previewEl, resolveLucideIconId(value));
+			this.drawPreview(value);
 			options.onPreview?.(value);
 		});
 		this.inputEl.addEventListener("change", () => {
 			options.onCommit?.(this.inputEl.value.trim());
 		});
+	}
+
+	/** Empty for a name Obsidian lacks; the typed value is kept as it is. */
+	private drawPreview(name: string | undefined): void {
+		this.previewEl.empty();
+		const iconId = resolveLucideIconId(name);
+		if (iconId) setIcon(this.previewEl, iconId);
 	}
 }

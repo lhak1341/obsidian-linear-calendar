@@ -84,11 +84,8 @@ export class BarRenderer {
 		tagIconMap: Map<string, string>,
 	): void {
 		const tag = categoryOf(segment.item);
-		const resolvedIcon = segment.item.icon ?? tagIconMap.get(tag);
-		if (resolvedIcon) {
-			const iconEl = barEl.createSpan({ cls: "calendar-bar-icon" });
-			setIcon(iconEl, resolveLucideIconId(resolvedIcon));
-		}
+		const iconId = resolveLucideIconId(segment.item.icon, tagIconMap.get(tag));
+		if (iconId) setIcon(barEl.createSpan({ cls: "calendar-bar-icon" }), iconId);
 		barEl.createSpan({ cls: "calendar-bar-label", text: segment.item.title });
 
 		// The fill and its contrasting text come from --lc-hue in CSS, so they follow flavor and mode.

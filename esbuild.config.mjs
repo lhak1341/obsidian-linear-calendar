@@ -29,6 +29,8 @@ const context = await esbuild.context({
 	logLevel: "info",
 	sourcemap: prod ? false : "inline",
 	treeShaking: true,
+	// Mostly for Lucide's search words, which esbuild pretty-prints. Names stay readable.
+	minifyWhitespace: prod,
 	outfile: "main.js",
 });
 

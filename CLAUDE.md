@@ -16,6 +16,7 @@ and the release workflow all run. Lint carries `--max-warnings=0` because most
 verified manually in `test-vault/`. `obsidian eval` needs `vault=<name>` before the subcommand
 (`obsidian vault=test-vault eval …`) and that vault's window open, or it reports `Command "eval" not found`:
 run `open "obsidian://open?vault=test-vault"` first. `test-vault` holds no real notes, so prefer it for a check that writes.
+`deploy` also writes to the real vault. To try a build in `test-vault` alone: `bun run build`, `cp main.js manifest.json styles.css test-vault/.obsidian/plugins/obsidian-linear-calendar/`, then `obsidian vault=test-vault plugin:reload id=lhak-linear-calendar`.
 
 ## @lhak/style
 

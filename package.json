@@ -12,8 +12,7 @@
 		"test:watch": "vitest",
 		"typecheck": "tsc --noEmit",
 		"lint": "eslint 'src/**/*.ts' --ignore-pattern 'src/**/*.test.ts' --max-warnings=0 && stylelint styles.src.css",
-		"lint:fix": "eslint 'src/**/*.ts' --ignore-pattern 'src/**/*.test.ts' --max-warnings=0 --fix",
-		"sync:lucide": "node scripts/sync-lucide-icons.mjs"
+		"lint:fix": "eslint 'src/**/*.ts' --ignore-pattern 'src/**/*.test.ts' --max-warnings=0 --fix"
 	},
 	"devDependencies": {
 		"@types/node": "^26.1.0",

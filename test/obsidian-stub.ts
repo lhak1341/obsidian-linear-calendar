@@ -83,3 +83,16 @@ export function debounce<T extends unknown[], V>(cb: (...args: T) => V, timeout 
 	};
 	return debounced;
 }
+
+/** The icon registry a test fills: ids Obsidian lists, and those among them it cannot draw. */
+export const iconRegistry = { listed: [] as string[], undrawable: new Set<string>() };
+
+export function getIconIds(): string[] {
+	return [...iconRegistry.listed];
+}
+
+/** As probed in Obsidian 1.16.2: a Lucide icon answers to its prefixed or bare name, any other to its exact id, else null. */
+export function getIcon(id: string): object | null {
+	const drawable = (key: string) => iconRegistry.listed.includes(key) && !iconRegistry.undrawable.has(key);
+	return drawable(id) || drawable(`lucide-${id}`) ? {} : null;
+}

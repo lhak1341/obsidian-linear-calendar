@@ -25,24 +25,24 @@
 
 - Icon ids are stored bare everywhere (`iconMap`, frontmatter `icon:`) — strip the
   `lucide-` prefix when displaying or writing them.
-- Every dynamic `setIcon(el, name)` call must go through `resolveLucideIconId(name)`
-  first. `lucide-icons.ts` bundles the full current Lucide set offline
-  (`lucide-icon-svgs.json`, regenerated via `bun run sync:lucide`) so icons missing from
-  Obsidian's pinned snapshot (e.g. `mosque`, `broccoli`) still resolve — Obsidian's
-  `getIcon()` silently no-ops on `addIcon()` entries registered under its own `lucide-`
-  prefix, so gap-fill icons live under `linear-calendar-lucide-` instead.
-  `registerLucideIcons()` runs once in `main.ts`'s `onload()`.
+- The plugin ships no icon drawings, only Lucide's search words (`lucide-static/tags.json`,
+  imported by the build). Which icons exist is whatever the running Obsidian has, so a Lucide
+  icon it lacks (e.g. `mosque` in 1.16.2) is not drawn until Obsidian updates its set.
+- Every dynamic `setIcon(el, name)` call goes through `resolveLucideIconId(...names)`
+  (`lucide-icons.ts`, tested) first: the id of the first name Obsidian can draw, or null, and on
+  null the caller draws nothing. A bar passes the note's icon, then its tag's, so an unknown
+  note icon falls back to the tag's and then to none. The saved value is never changed.
 - `Menu`/`MenuItem.setIcon` (context menus, command palette) take Obsidian's built-in icon
-  ids directly and skip `resolveLucideIconId` — that gap-fill path is only for
-  user-configured icon values (`iconMap`/frontmatter). This exemption is why the rule stays
+  ids directly and skip `resolveLucideIconId`, which is only for user-configured icon values
+  (`iconMap`/frontmatter). This exemption is why the rule stays
   prose: a lint rule banning bare `setIcon` would have to tell user-configured values apart
   from literal built-in ids, which is the reasoning, not the rule. Ruled out unless the
   `Menu` path disappears.
 - The icon picker is `@lhak/style`'s shared `IconSuggest` (shared with obsidian-health), wired
-  in `IconField.ts` with this plugin's offline set: `names: allLucideIconNames`,
-  `tags: getLucideIconTags`, `iconId: resolveLucideIconId`. Its ranking puts name matches
-  first, then tag matches against `lucide-icon-tags.json`'s search synonyms, so "chem"
-  surfaces flask-conical/atom. It writes bare names, as `iconMap` already stores them. Its
+  in `IconField.ts` with `names: lucideIconNames` (Obsidian's Lucide icons only; other plugins'
+  stay hidden) and `tags: getLucideIconTags`. Its ranking puts name matches first, then tag
+  matches, so "chem" surfaces flask-conical/atom. A few icons Obsidian spells differently from
+  Lucide (`grid-2x-2`) have no tags and are found by name only. It writes bare names, as `iconMap` already stores them. Its
   popover rows (`lk-icon-suggest-*`) are styled in `styles.src.css`; the package ships no CSS for them.
 
 ## Settings modal

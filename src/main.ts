@@ -13,7 +13,6 @@ import { RollingStrip } from "./view/RollingStrip";
 import type { CalendarDeps } from "./view/CalendarRenderer";
 import type { RollingStripHandle } from "./view/RollingStrip";
 import { buildTagColorMap } from "./utils/colorUtils";
-import { registerLucideIcons } from "./lucide-icons";
 import { loadSettingsFrom } from "./savedSettings";
 
 export type { RollingStripHandle };
@@ -26,7 +25,6 @@ export default class LinearCalendarPlugin extends Plugin {
 	private settingsChanges = new SettingsChanges();
 
 	async onload(): Promise<void> {
-		registerLucideIcons();
 		await this.loadSettings();
 		this.scanner = new FrontmatterScanner(this.app, this, () => this.settings.defaultMapping);
 		this.eventNotes = new ObsidianEventNotes(this.app, () => this.settings);

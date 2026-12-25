@@ -187,8 +187,8 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 			},
 		});
 		if (chip.hue) button.style.setProperty("--lc-hue", hueColour(chip.hue));
-		const icon = this.plugin.settings.iconMap[chip.tag];
-		if (icon) setIcon(button.createSpan("lc-tag-chip-icon"), resolveLucideIconId(icon));
+		const iconId = resolveLucideIconId(this.plugin.settings.iconMap[chip.tag]);
+		if (iconId) setIcon(button.createSpan("lc-tag-chip-icon"), iconId);
 		button.createSpan({ text: label });
 		return button;
 	}
