@@ -34,7 +34,11 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Day window**: a run of consecutive days (`DayWindow`: a start and a count) drawn as a single row, crossing months and years. A first of a month after the row's first column is labelled "M/1" (hidden in a narrow calendar within two days of today).
 
-**Day list** (`DayList`, `view/DayList.ts`): the phone calendar's layout: one line per day, from the first of last month to the end of next year, opened on today. An item is named on its first day. One longer than a day also runs down the left as a stripe and is named again on today and at each month start. `PhoneCalendarView` hosts it.
+**Day list** (`DayList`, `view/DayList.ts`): the phone calendar's layout: one line per day, from the first of last month to the end of next year, opened on today. Going to a month outside that run draws the month's whole calendar year instead, until "Today" or a month only the normal run has. An item is named on its first day. One longer than a day also runs down the left as a stripe and is named again on today and at each month start. `PhoneCalendarView` hosts it.
+
+**Edge strip** (`EdgeStrip`, `view/EdgeStrip.ts`): twelve months down the phone's right edge, with items as coloured marks and a box over the days in view. It runs from the current month on, or over the day list's calendar year when the list is outside those months. A tap or an up-and-down drag travels; the months stay put until the drag ends.
+
+**Full-screen year** (`openYearOverview`, `view/YearOverview.ts`): what tapping a month's name in the day list opens: twelve date-aligned rows with hues, icons where they fit and no titles, with previous and next year. Tapping a month goes to its days.
 
 **Details panel**: what tapping an item opens on a touch device: its dates, tags, age and description, "Open note", and "Edit" for notes in the event folder. For a reminder, "Create note from reminder" and "Open source note". The tap itself never opens or creates a note.
 

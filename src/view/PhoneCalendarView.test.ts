@@ -108,7 +108,7 @@ describe("the line at the top", () => {
 		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
 		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(LABEL);
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-			if (!this.dataset.day) return { top: 0, bottom: 600 } as DOMRect;
+			if (!this.dataset.day) return { top: 0, bottom: 600, height: 600 } as DOMRect;
 			let top = -all(".lc-list")[0].scrollTop;
 			for (const el of all(".lc-list-month-label, [data-day]")) {
 				if (el === this) break;
@@ -123,10 +123,127 @@ describe("the line at the top", () => {
 	beforeEach(giveListALayout);
 	afterEach(() => { vi.restoreAllMocks(); });
 
+	/** The run's first and last day, and how many lines it has. */
+	const run = () => {
+		const days = all("[data-day]").map((el) => el.dataset.day);
+		return [days[0], days[days.length - 1], days.length];
+	};
+	const NORMAL_RUN = ["2026-05-01", "2027-12-31", 610];
+	const openYear = () => mouse(all(".lc-list-month-label")[0], "click");
+	/** In the full-screen year: the list has a button of the same name. */
+	const tapMonth = (label: string) => mouse(the(label, all(".lc-panel button").find((el) => el.getAttribute("aria-label") === label)), "click");
+	const strip = () => the("the edge strip", all(".lc-strip")[0]);
+	const stripMonths = () => [...strip().querySelectorAll(".lc-strip-month")].map((el) => el.textContent).join("");
+	/** A touch `part` of the way down the strip. */
+	const touch = (type: string, part: number) => strip().dispatchEvent(new PointerEvent(type, { bubbles: true, clientY: 600 * part, pointerId: 1 }));
+	const scrollTo = (iso: string) => {
+		const list = all(".lc-list")[0];
+		list.scrollTop += line(iso).getBoundingClientRect().top - LABEL;
+		list.dispatchEvent(new Event("scroll"));
+	};
+
+	it("is a month tapped in the full-screen year, in the same run when the run has it", async () => {
+		await openPhone([]);
+		openYear();
+		tapMonth("Sep 2026");
+		expect(panel()).toBeUndefined();
+		expect(topDay()).toBe("2026-09-01");
+		expect(run()).toEqual(NORMAL_RUN);
+	});
+
+	it("is a month tapped outside the run, in a list of that whole calendar year, until Today", async () => {
+		await openPhone([]);
+		openYear();
+		press("Previous year");
+		tapMonth("Mar 2025");
+		expect(topDay()).toBe("2025-03-01");
+		expect(run()).toEqual(["2025-01-01", "2025-12-31", 365]);
+
+		openYear();
+		tapMonth("Dec 2025");
+		expect(topDay()).toBe("2025-12-01");
+		press("Today");
+		expect(topDay()).toBe("2026-06-15");
+		expect(run()).toEqual(NORMAL_RUN);
+	});
+
+	it("stays in another year's list past midnight", async () => {
+		await openPhone([]);
+		openYear();
+		press("Previous year");
+		tapMonth("Mar 2025");
+		vi.setSystemTime(new Date("2026-06-16T00:00:30"));
+		vi.advanceTimersByTime(60_000);
+		expect(topDay()).toBe("2025-03-01");
+	});
+
+	it("stays in another year's list when midnight passes in a hidden tab", async () => {
+		await openPhone([]);
+		openYear();
+		press("Previous year");
+		tapMonth("Mar 2025");
+		vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(0);
+		vi.setSystemTime(new Date("2026-06-16T00:00:30"));
+		vi.advanceTimersByTime(60_000);
+		expect(run()).toEqual(["2025-01-01", "2025-12-31", 365]);
+	});
+
+	it("starts the edge strip's box, which covers the days in view", async () => {
+		await openPhone([]);
+		/** The box in days from the strip's top: where it starts and how many it covers. */
+		const box = () => {
+			const { style } = the("the box", all(".lc-strip-view")[0]);
+			return [style.getPropertyValue("--lc-view-top"), style.height].map((percent) => Math.round((parseFloat(percent) / 100) * 365));
+		};
+		expect(box()).toEqual([14, 15]); // From 15 June: 570px below the label, 40px a line.
+		scrollTo("2026-06-20");
+		expect(box()).toEqual([19, 14]); // The July label takes 30px, so 3 July starts at 580px and 4 July below the fold.
+	});
+
 	it("is today on opening, also when the saved filter hides yesterday's items", async () => {
 		const yesterday = Array.from({ length: 4 }, (_, i) => item(`Event ${i}`, "2026-06-14", "2026-06-14", work));
 		await openPhone(yesterday, {}, ["linear-calendar/work"]);
 		expect(topDay()).toBe("2026-06-15");
+	});
+
+	it("is the day touched on the edge strip, and follows a drag until it ends", async () => {
+		await openPhone([]);
+		expect(stripMonths()).toBe("JJASONDJFMAM");
+		touch("pointermove", 0.5); // No press yet.
+		expect(topDay()).toBe("2026-06-15");
+		touch("pointerdown", 0.5); // Day 182 of the 365 from 1 June.
+		expect(topDay()).toBe("2026-11-30");
+		touch("pointermove", 2);
+		expect(topDay()).toBe("2027-05-31");
+		touch("pointermove", -1);
+		expect(topDay()).toBe("2026-06-01");
+		touch("pointerup", 0);
+		touch("pointermove", 0.5);
+		expect(topDay()).toBe("2026-06-01");
+	});
+
+	it("turns the edge strip to its calendar year when outside the twelve months from this one", async () => {
+		await openPhone([]);
+		scrollTo("2027-05-31");
+		expect(stripMonths()).toBe("JJASONDJFMAM");
+		scrollTo("2027-06-01");
+		expect(stripMonths()).toBe("JFMAMJJASOND");
+		press("Today");
+		expect(stripMonths()).toBe("JJASONDJFMAM");
+	});
+
+	it("can be dragged out of the run by the strip, which keeps its months until the drag ends", async () => {
+		await openPhone([]);
+		scrollTo("2026-05-10");
+		expect(stripMonths()).toBe("JFMAMJJASOND");
+		touch("pointerdown", 0);
+		expect(topDay()).toBe("2026-01-01");
+		expect(run()).toEqual(["2026-01-01", "2026-12-31", 365]);
+		touch("pointermove", 0.5); // Day 182 of the 365 from 1 January.
+		expect(topDay()).toBe("2026-07-02");
+		expect(stripMonths()).toBe("JFMAMJJASOND");
+		touch("pointerup", 0.5);
+		expect(stripMonths()).toBe("JJASONDJFMAM");
 	});
 
 	it("stays put when items above it change", async () => {
@@ -146,6 +263,26 @@ describe("the line at the top", () => {
 		vi.setSystemTime(new Date("2026-06-17T00:00:30"));
 		vi.advanceTimersByTime(60_000);
 		expect(topDay()).toBe("2026-06-21");
+	});
+});
+
+describe("the year at a glance", () => {
+	const marks = () => all(".lc-strip-mark").length;
+	const bars = () => all(".lc-year-bar").length;
+
+	it("follows item changes and the filter, on the edge strip and in the full-screen year", async () => {
+		const { vault, itemChanges, view } = await openPhone([item("Trip", "2026-06-20", "2026-06-20", travel)]);
+		expect(marks()).toBe(1);
+		vault.items = [...vault.items, item("Standup", "2026-07-20", "2026-07-20", work), item("Past", "2026-02-20", "2026-02-20", travel)];
+		itemChanges.fire();
+		expect(marks()).toBe(2);
+		mouse(all(".lc-list-month-label")[0], "click");
+		expect(bars()).toBe(3);
+		await view.setState({ hiddenCategories: ["linear-calendar/work"] }, {});
+		expect(marks()).toBe(1);
+		press("Next year");
+		press("Previous year");
+		expect(bars()).toBe(2);
 	});
 });
 

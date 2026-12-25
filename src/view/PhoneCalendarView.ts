@@ -6,11 +6,13 @@ import { today, yearOf } from "../utils/calendarDay";
 import { restoreViewState, type ViewState } from "../utils/viewState";
 import type { CalendarDeps } from "./CalendarRenderer";
 import { DayList } from "./DayList";
+import { EdgeStrip } from "./EdgeStrip";
 import { Panel } from "./TapPanels";
+import { openYearOverview } from "./YearOverview";
 
 /**
  * The calendar view on a phone: a top row (Today, Create event, the category filter) over a
- * `DayList`. `main.ts` registers it in `LinearCalendarView`'s place, under the same view type, so it
+ * `DayList` with an `EdgeStrip` beside it. A month's name opens the full-screen year. `main.ts` registers it in `LinearCalendarView`'s place, under the same view type, so it
  * keeps that view's saved year and row height although it uses neither.
  */
 export class PhoneCalendarView extends ItemView {
@@ -42,14 +44,26 @@ export class PhoneCalendarView extends ItemView {
 		contentEl.addClass("lc-phone", "lk-root");
 
 		const topRow = contentEl.createDiv({ cls: "lc-phone-top" });
-		const container = contentEl.createDiv({ cls: "lc-list" });
-		const list = new DayList(this.deps, {
+		const body = contentEl.createDiv({ cls: "lc-phone-body" });
+		const container = body.createDiv({ cls: "lc-list" });
+		const strip = new EdgeStrip(body, {
+			slice: (first, last) => list.slice(first, last),
+			onTravel: (day) => list.goToDay(day),
+		});
+		const list: DayList = new DayList(this.deps, {
 			container,
 			hiddenCategories: this.hiddenCategories,
+			onMonthTap: (year) => openYearOverview(this.deps.app, year, {
+				slice: (first, last) => list.slice(first, last),
+				iconMap: () => this.deps.getSettings().iconMap,
+				onPick: (monthStart) => list.goToDay(monthStart),
+			}),
 			afterRender: () => {
 				applyFontRoles(contentEl, this.deps.getSettings());
 				this.markFilter();
+				strip.invalidate();
 			},
+			onMove: (inView) => strip.follow(inView),
 		});
 		this.list = list;
 		this.buildTopRow(topRow, list);

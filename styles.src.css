@@ -1147,6 +1147,12 @@ button.lc-hue-auto:focus-visible {
 	background: var(--lk-accent);
 }
 
+.lc-phone-body {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
 /* ---- The day list ---- */
 .lc-list {
 	position: relative;
@@ -1158,14 +1164,35 @@ button.lc-hue-auto:focus-visible {
 	padding-bottom: calc(var(--view-bottom-spacing, 0px) + 16px);
 }
 
-.lc-list-month-label {
+/* A button: it opens the full-screen year. */
+.lc-list button.lc-list-month-label {
 	position: sticky;
 	top: 0;
 	z-index: 6;
-	padding: 5px 14px;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	width: 100%;
+	height: auto;
+	min-height: 36px;
+	padding: 0 14px;
+	border: none;
+	border-radius: 0;
 	background: var(--lk-surface-chrome);
+	box-shadow: none;
+	color: var(--lk-text);
 	font-size: 0.9375rem;
 	font-weight: 600;
+}
+
+.lc-list-month-label::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border: solid var(--lk-text-faint);
+	border-width: 0 2px 2px 0;
+	transform: translateY(-2px) rotate(45deg);
 }
 
 .lc-list-day {
@@ -1309,6 +1336,216 @@ button.lc-hue-auto:focus-visible {
 
 .lc-list .lc-list-reminder {
 	opacity: 0.5;
+}
+
+/* ---- The edge strip: percentages down its height; --lc-lane is set on the mark, --lc-view-top on the box ---- */
+.lc-strip {
+	position: relative;
+	flex: none;
+	box-sizing: border-box;
+	width: 50px;
+	/* Ends above Obsidian's floating navigation bar. */
+	margin-bottom: var(--view-bottom-spacing, 0px);
+	overflow: hidden;
+	border-left: 1px solid var(--lk-border);
+	background: var(--lk-surface-chrome);
+	cursor: pointer;
+	touch-action: none;
+	user-select: none;
+}
+
+.lc-strip-month {
+	position: absolute;
+	right: 0;
+	left: 0;
+	padding-left: 3px;
+	border-top: 1px solid var(--lk-border);
+	color: var(--lk-text-muted);
+	font-size: 0.625rem;
+	font-weight: 600;
+}
+
+.lc-strip-january {
+	border-top: 2px solid var(--lk-text-faint);
+}
+
+/* 8 lanes of 4px beside the month's letter. */
+.lc-strip-mark {
+	position: absolute;
+	left: calc(15px + var(--lc-lane) * 4px);
+	width: 3px;
+	min-height: 3px;
+	border-radius: 1px;
+	background: var(--lc-hue);
+}
+
+.lc-strip-reminder {
+	opacity: 0.5;
+}
+
+.lc-strip-today {
+	position: absolute;
+	right: 0;
+	left: 0;
+	height: 2px;
+	background: var(--lk-accent);
+}
+
+.lc-strip-view {
+	position: absolute;
+	top: min(var(--lc-view-top, 0%), 100% - 14px);
+	right: 0;
+	left: 0;
+	box-sizing: border-box;
+	min-height: 14px;
+	border: 1.5px solid var(--lk-text);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--lk-text) 14%, transparent);
+}
+
+.lc-strip-view-none {
+	display: none;
+}
+
+/* ---- The full-screen year: twelve rows sharing the height; --lc-lanes is set on the row, --lc-lane on the bar ---- */
+.modal.lc-year {
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	padding: var(--safe-area-inset-top, 0px) 0 var(--safe-area-inset-bottom, 0px);
+	border: none;
+	border-radius: 0;
+	background: var(--background-primary);
+}
+
+.modal.lc-year .modal-header-button {
+	top: calc(var(--safe-area-inset-top, 0px) + 4px);
+}
+
+.lc-year .modal-content {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	color: var(--lk-text);
+	font-family: var(--lk-font-label);
+}
+
+.lc-year-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+}
+
+.lc-year-head button.lc-year-page {
+	width: 44px;
+	height: 44px;
+	padding: 0;
+}
+
+.lc-year-name {
+	min-width: 4ch;
+	font-size: 1.125rem;
+	font-weight: 600;
+	text-align: center;
+}
+
+.lc-year-rows {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.lc-year-rows button.lc-year-row {
+	display: flex;
+	flex: 1;
+	align-items: stretch;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: none;
+	border-bottom: 1px solid var(--lk-border);
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+.lc-year-month {
+	flex: none;
+	align-self: center;
+	width: 34px;
+	color: var(--lk-text-muted);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-align: left;
+}
+
+.lc-year-days {
+	position: relative;
+	flex: 1;
+}
+
+.lc-year-weekend,
+.lc-year-today {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	box-sizing: border-box;
+}
+
+.lc-year-weekend {
+	background: color-mix(in srgb, var(--lk-border) 45%, transparent);
+}
+
+.lc-year-today {
+	z-index: 1;
+	border: 1.5px solid var(--lk-accent);
+	border-radius: 2px;
+}
+
+/* A container, so the icon can ask whether it fits. The transparent border keeps neighbours apart. */
+.lc-year-bar {
+	--lc-year-lane: min(15px, (100% - 4px) / var(--lc-lanes));
+
+	position: absolute;
+	top: calc(2px + var(--lc-lane) * var(--lc-year-lane));
+	container-type: size;
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--lc-year-lane);
+	border: 0.5px solid transparent;
+	border-radius: 2px;
+	overflow: hidden;
+	background: var(--lc-hue) padding-box;
+	color: var(--lk-text);
+	color: oklch(from var(--lc-hue) clamp(0, (0.73 - l) * 1000, 1) 0 0);
+}
+
+.lc-year-reminder {
+	opacity: 0.5;
+}
+
+.lc-year-icon {
+	display: none;
+}
+
+/* 9px: a one-day bar on a 390px phone. */
+@container (min-width: 9px) and (min-height: 9px) {
+	.lc-year-icon {
+		display: inline-flex;
+	}
+}
+
+.lc-year-icon svg {
+	width: 9px;
+	height: 9px;
 }
 
 /* ---- Tap panels: details, day and filter, on any touch device ---- */

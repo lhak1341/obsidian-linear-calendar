@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CalendarItem } from "../types";
 import type { CalendarDay } from "./calendarDay";
 import { MAX_WATERFALL_ROWS } from "../constants";
-import { dayListAround, resolveRange, windowEnd, type ViewRange } from "./viewRange";
+import { dayListAround, edgeStripWindow, resolveRange, windowEnd, type ViewRange } from "./viewRange";
 import { day } from "../../test/day";
 
 const year = (y: number, alignMode: "date" | "weekday" = "date"): ViewRange =>
@@ -186,6 +186,24 @@ describe("layoutBars", () => {
 		it("has no home slice once dragged out of the window", () => {
 			expect(layout.previewMove(0, day("2027-01-01"), day("2027-01-01")).home).toBeNull();
 		});
+	});
+});
+
+describe("the edge strip's window", () => {
+	const strip = (top: string, today: string) => {
+		const window = edgeStripWindow(day(top), day(today));
+		return [window.start, windowEnd(window)];
+	};
+
+	it("is twelve months from the current one while the list is inside them", () => {
+		const ahead = [day("2026-12-01"), day("2027-11-30")];
+		expect(strip("2026-12-01", "2026-12-25")).toEqual(ahead);
+		expect(strip("2027-11-30", "2026-12-25")).toEqual(ahead);
+	});
+
+	it("is the list's calendar year outside them, leap day included", () => {
+		expect(strip("2026-11-30", "2026-12-25")).toEqual([day("2026-01-01"), day("2026-12-31")]);
+		expect(strip("2028-02-01", "2026-12-25")).toEqual([day("2028-01-01"), day("2028-12-31")]);
 	});
 });
 

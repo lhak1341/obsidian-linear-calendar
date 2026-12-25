@@ -1,7 +1,7 @@
 import type { AlignMode, CalendarItem } from "../types";
 import { MAX_WATERFALL_ROWS } from "../constants";
 import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type Placement, type RowSegment } from "./barLayout";
-import { MONTH_NAMES, addDays, calendarDay, dayParts, daysInMonth, formatMonthLabel, type CalendarDay } from "./calendarDay";
+import { MONTH_NAMES, addDays, calendarDay, dayParts, daysInMonth, formatMonthLabel, yearOf, type CalendarDay } from "./calendarDay";
 
 /** A run of consecutive calendar days, possibly crossing a month or year. */
 export interface DayWindow {
@@ -79,6 +79,11 @@ export function dayListAround(today: CalendarDay): ViewRange {
 	return { kind: "dayList", first: calendarDay(year, month - 1, 1), last: calendarDay(year + 1, 11, 31) };
 }
 
+/** The phone's run for a month outside `dayListAround`: that whole calendar year. */
+export function dayListOfYear(year: number): ViewRange {
+	return { kind: "dayList", first: calendarDay(year, 0, 1), last: calendarDay(year, 11, 31) };
+}
+
 function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
 	const firstWeekday = (month: number) => dayParts(calendarDay(year, month, 1)).weekday;
 	const offsetOf = (month: number) => (alignMode === "weekday" ? firstWeekday(month) : 0);
@@ -136,6 +141,20 @@ function resolveWindow(window: DayWindow): ResolvedRange {
 			return column >= 0 && column < window.days ? { row: WINDOW_ROW, column } : null;
 		},
 	};
+}
+
+/**
+ * The twelve months the edge strip shows while `top` is the day list's top line: from the current
+ * month on, or `top`'s calendar year when that falls outside them.
+ */
+export function edgeStripWindow(top: CalendarDay, today: CalendarDay): DayWindow {
+	const twelveMonths = (year: number, month: number): DayWindow => {
+		const start = calendarDay(year, month, 1);
+		return { start, days: calendarDay(year + 1, month, 1) - start };
+	};
+	const { year, month } = dayParts(today);
+	const ahead = twelveMonths(year, month);
+	return top >= ahead.start && top <= windowEnd(ahead) ? ahead : twelveMonths(yearOf(top), 0);
 }
 
 /** The last day inside the window. */

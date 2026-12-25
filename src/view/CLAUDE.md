@@ -55,10 +55,13 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 - On `Platform.isPhone`, `main.ts` registers `PhoneCalendarView` (hosting a `DayList`) in `LinearCalendarView`'s place, under the same view type; it carries the saved `year` and `rowHeight` through untouched.
 - `DayList` lines grow with their items, so any change redraws the whole list and holds the top line in place. Measure "top" from below the pinned month label: at the container's own top the line is still hidden behind it, and anchoring there moved today off screen. Past midnight the list follows today only if today was the top line.
+- `DayList` draws one run at a time: the normal one, or a calendar year once `goToDay` leaves it (`yearShown`), and only `goToToday` (or a day the year lacks and the normal run has) goes back. `EdgeStrip` and the full-screen year (`openYearOverview`) read items through `DayList.slice`, never the data source: it applies the filter, and seeds the hues with the normal run's categories so a tag keeps its hue in every year.
+- The edge strip never subscribes or measures the list: `afterRender` marks it stale and `onMove` tells it the days in view, which is when it redraws. Its months are a `window` range (`edgeStripWindow`) turned on its side, columns read as percentages down, and are frozen during a drag. Obsidian's sidebar swipe skips it by `data-ignore-swipe`.
+- A full-screen modal covers the status bar: pad it with `--safe-area-inset-top` and move `.modal-header-button` down too (`.lc-year`).
 - A tab opened in the background has no size and cannot scroll, so `DayList` remembers that today is pending and `onResize` finishes it.
 - A tablet gets the desktop layout. `CalendarRenderer` makes `TapPanels` when `Platform.isMobile`, and a tap (`onDayTap`, `onItemTap`) replaces every other gesture. Obsidian sends a long press as `contextmenu`, so that is swallowed.
 - `TapPanels` takes hues from the calendar that opens it (`hueOf`): automatic hues depend on every item the calendar covers, so one day's items would colour them differently.
-- Phone elements use only `lc-list-*`, `lc-phone-*` and `lc-panel-*` classes: the narrow `@media`/`@container` rules on the shared desktop classes would hide or shrink them.
+- Phone elements use only `lc-list-*`, `lc-phone-*`, `lc-panel-*`, `lc-strip-*` and `lc-year-*` classes: the narrow `@media`/`@container` rules on the shared desktop classes would hide or shrink them.
 
 ## Repaints: CalendarRenderer keeps itself fresh
 
