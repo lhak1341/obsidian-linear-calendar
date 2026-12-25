@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from "vitest";
+import { TFile, type App } from "obsidian";
+import { day } from "../test/day";
+import { fakeEventNotes } from "../test/fakeEventNotes";
+import { CreateEventModal } from "./CreateEventModal";
+import { settingsFromSaved } from "./savedSettings";
+
+/** The form as a user fills it. Fields are found by their label, so moving one breaks nothing. */
+
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+function openForm(note?: { path: string; frontmatter: Record<string, unknown> }) {
+	const file = note && Object.assign(new TFile(), { path: note.path });
+	const app = {
+		vault: { getAbstractFileByPath: (path: string) => (path === file?.path ? file : null) },
+		metadataCache: { getFileCache: () => ({ frontmatter: note?.frontmatter }) },
+	} as unknown as App;
+	const eventNotes = fakeEventNotes();
+	const settings = settingsFromSaved({ colorMap: { "linear-calendar/work": "blue" } });
+	settings.defaultMapping.titleProp = "title";
+	settings.defaultMapping.descriptionProp = "description";
+	new CreateEventModal(app, eventNotes, settings, day("2026-03-01"), note?.path).open();
+	return eventNotes;
+}
+
+const isOpen = () => document.body.querySelector(".setting-item") !== null;
+
+function field(label: string): Field {
+	const row = [...document.querySelectorAll(".setting-item")].find((el) => el.querySelector(".setting-item-name")?.textContent === label);
+	const found = row?.querySelector<Field>("input, textarea, select");
+	if (!found) throw new Error(`no field labelled "${label}"`);
+	return found;
+}
+
+/** The reminder's own controls have no label; an option names a dropdown. */
+function dropdownOffering(option: string): HTMLSelectElement {
+	const found = [...document.querySelectorAll("select")].find((el) => [...el.options].some((o) => o.text === option));
+	if (!found) throw new Error(`no dropdown offers "${option}"`);
+	return found;
+}
+
+function fill(el: Field, value: string): void {
+	el.value = value;
+	el.dispatchEvent(new Event("input", { bubbles: true }));
+	el.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function press(button: string): void {
+	const found = [...document.querySelectorAll("button")].find((el) => el.textContent === button);
+	if (!found) throw new Error(`no button "${button}"`);
+	found.click();
+}
+
+const pressEnter = (el: Field) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+
+afterEach(() => { document.body.empty(); });
+
+describe("editing a note", () => {
+	const note = (tag: string) => ({
+		path: "Events/2026-03-05 Trip.md",
+		frontmatter: {
+			title: "Trip",
+			tags: [tag],
+			icon: "plane",
+			datestart: "2026-03-05",
+			dateend: "2026-03-08",
+			anniversary: true,
+			remindon: "2026-09-05",
+			description: "Bring the tickets",
+		},
+	});
+	const fields = (tag: string) => ({
+		title: "Trip",
+		tag,
+		icon: "plane",
+		dateEnd: day("2026-03-08"),
+		anniversary: true,
+		remindOn: day("2026-09-05"),
+		description: "Bring the tickets",
+	});
+
+	it("saved unchanged writes back the same fields, also for a tag the dropdown does not list", () => {
+		const { update, create } = openForm(note("linear-calendar/unlisted"));
+		press("Save");
+		expect(update).toHaveBeenCalledTimes(1);
+		expect(update).toHaveBeenCalledWith("Events/2026-03-05 Trip.md", day("2026-03-05"), expect.objectContaining(fields("linear-calendar/unlisted")));
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it("saved unchanged gives a note with only a title and a date no other field", () => {
+		const { update } = openForm({ path: "Events/Trip.md", frontmatter: { title: "Trip", datestart: "2026-03-05" } });
+		press("Save");
+		// toEqual reads an undefined field as absent, as `update` does.
+		expect(update.mock.calls).toEqual([
+			["Events/Trip.md", day("2026-03-05"), { title: "Trip", anniversary: false, openAfterCreate: false }],
+		]);
+	});
+
+	it("writes back the same fields after every field is retyped as it is shown", () => {
+		const { update } = openForm(note("linear-calendar/work"));
+		// Catches a field that shows one value and stores another, which an untouched form hides.
+		for (const el of document.querySelectorAll<Field>("input, textarea, select")) fill(el, el.value);
+		press("Save");
+		expect(update.mock.calls).toEqual([
+			["Events/2026-03-05 Trip.md", day("2026-03-05"), expect.objectContaining(fields("linear-calendar/work"))],
+		]);
+	});
+});
+
+describe("creating a note", () => {
+	it("passes on what was typed, does not open the note, and closes", () => {
+		const { create, update } = openForm();
+		fill(field("Title"), "Trip");
+		fill(field("Tags"), "linear-calendar/work");
+		fill(field("Icon"), "plane");
+		fill(field("Date"), "2026-03-05");
+		fill(field("Date end"), "2026-03-08");
+		field("Anniversary").click();
+		field("Remind me").click();
+		fill(document.querySelector<HTMLInputElement>("input[type=number]")!, "2");
+		fill(dropdownOffering("Weeks"), "weeks");
+		fill(field("Description"), "Bring the tickets");
+		press("Create");
+		expect(create.mock.calls).toEqual([[day("2026-03-05"), {
+			title: "Trip",
+			tag: "linear-calendar/work",
+			icon: "plane",
+			dateEnd: day("2026-03-08"),
+			anniversary: true,
+			remindOn: day("2026-03-19"),
+			description: "Bring the tickets",
+			openAfterCreate: false,
+		}]]);
+		expect(update).not.toHaveBeenCalled();
+		expect(isOpen()).toBe(false);
+	});
+
+	it("keeps the form open and writes nothing while the end date is before the start", () => {
+		const { create } = openForm();
+		fill(field("Title"), "Trip");
+		fill(field("Date"), "2026-03-05");
+		fill(field("Date end"), "2026-03-04");
+		press("Create");
+		expect(create).not.toHaveBeenCalled();
+		expect(isOpen()).toBe(true);
+		expect(field("Title").value).toBe("Trip");
+	});
+
+	it("submits on Enter in a text input, not in the description", () => {
+		const { create } = openForm();
+		pressEnter(field("Description"));
+		expect(create).not.toHaveBeenCalled();
+		expect(isOpen()).toBe(true);
+		pressEnter(field("Title"));
+		expect(create).toHaveBeenCalledTimes(1);
+		expect(isOpen()).toBe(false);
+	});
+});

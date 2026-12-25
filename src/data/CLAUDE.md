@@ -25,7 +25,7 @@ Every `EventNotes` verb (`EventNotes.ts`) handles this itself: after its write i
 
 ## Promoting a reminder twice
 
-A click on a reminder ghost promotes (`BarRenderer`), so a double-click asks twice. `promoteReminder` returns the running promotion for a source path already in flight (tested), and `BarRenderer` marks the clicked ghost (`data-promoting`) until the scanner's repaint replaces it, unmarking it only on failure (live-checked; ADR-0002 keeps `BarRenderer` out of vitest). Without the mark, a click between resolve and repaint reads the settled cache, finds no remind date, and shows "Failed to promote reminder."
+A click on a reminder ghost promotes (`BarRenderer`), so a double-click asks twice. `promoteReminder` returns the running promotion for a source path already in flight (tested), and `BarRenderer` marks the clicked ghost (`data-promoting`) until the scanner's repaint replaces it, unmarking it only on failure (tested in `view/CalendarRenderer.test.ts`). Without the mark, a click between resolve and repaint reads the settled cache, finds no remind date, and shows "Failed to promote reminder."
 
 ## One note, multiple items
 

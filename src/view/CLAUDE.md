@@ -1,6 +1,14 @@
 # View layer
 
-Live checks (dragging, strips, narrow widths, before/after fingerprints): `docs/live-testing.md`.
+Live checks (real layout and input, strips, narrow widths, before/after fingerprints): `docs/live-testing.md`.
+
+## View tests
+
+- They run under happy-dom (`// @vitest-environment happy-dom` on line 1) and go through `CalendarRenderer` (`CalendarRenderer.test.ts`; a gesture the host owns, like a day double-click, through `LinearCalendarView`): real renderers and layout over fake items, daily notes and event notes. The modal's are in `CreateEventModal.test.ts`, the settings tab's in `settings.test.ts`.
+- Pin what opens, writes or hides the wrong thing when it breaks, for new UI too. Not class names, colours, tooltip position or whole-DOM snapshots; find a form field by its label.
+- Write a day as `day("2026-03-01")` (`test/day.ts`), never `new Date(…)` or arithmetic on what `day()` returns, so a change of day type changes one helper. The fake clock is an instant, not a day: set it with `new Date("2026-06-15T12:00:00")`.
+- happy-dom lays nothing out: every width is 0, so a drag test supplies the grid's `clientWidth`. A missing DOM helper goes in `test/obsidian-dom.ts`, a missing Obsidian class in `test/obsidian-stub.ts`.
+- Still live: metadata-cache timing, bar positions, container queries, sticky headers, tooltip placement, a strip in the dashboard and its resize, touch, native menus, and a real mouse drag when `DragHandler` or the grid's CSS changes.
 
 ## Bar placement lives in `utils/barLayout.ts`
 

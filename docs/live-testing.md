@@ -1,6 +1,6 @@
 # Live testing in Obsidian
 
-What unit tests cannot reach: the view and drag DOM. Vault setup and the build-and-reload steps are in the root `CLAUDE.md`. `src/docs.test.ts` checks the code names here.
+What unit tests cannot reach: metadata-cache timing, real layout and real input. What a click, a drag or a repaint does is pinned under happy-dom ("View tests" in `src/view/CLAUDE.md`), so do a real drag here only when `DragHandler` or the grid's CSS changes. Vault setup and the build-and-reload steps are in the root `CLAUDE.md`. `src/docs.test.ts` checks the code names here.
 
 ## Live-testing the view via `obsidian eval`
 

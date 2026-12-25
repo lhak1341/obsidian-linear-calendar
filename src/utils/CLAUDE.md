@@ -15,7 +15,7 @@
 ## Prototyping with this code
 
 - Inside Obsidian: build a second plugin into `test-vault/.obsidian/plugins/` whose entry (in the gitignored `temp/`) imports `src/` directly, and take the shared collaborators from the running plugin (`app.plugins.plugins["lhak-linear-calendar"].calendarDeps()`, private only to TypeScript). It then needs no change under `src/`, and gets the real stylesheet and settings.
-- In a browser: bundle the real layout, category and colour code instead of rewriting it: esbuild with `alias: { obsidian: <repo>/test/obsidian-stub.ts }`. The page must supply Obsidian's theme variables (`--background-primary`, `--color-blue`, …) on or above `.lk-root`, or every `--lk-` role is empty. Icons come from `node_modules/lucide-static/icons/*.svg`; the stub has no `setIcon`, and its `getIcon` returns no drawing.
+- In a browser: bundle the real layout, category and colour code instead of rewriting it: esbuild with `alias: { obsidian: <repo>/test/obsidian-stub.ts }`. The page must supply Obsidian's theme variables (`--background-primary`, `--color-blue`, …) on or above `.lk-root`, or every `--lk-` role is empty. Icons come from `node_modules/lucide-static/icons/*.svg`; the stub's `setIcon` and `getIcon` give no drawing. Bundle `test/obsidian-dom.ts` first for Obsidian's DOM helpers.
 
 - Drive a prototype with real pointer events at screen coordinates (CDP `Input.dispatchMouseEvent`), not `el.click()` or screenshots alone: only they catch a control that moves between press and release. With a mouse, pressing a button blurs the focused field, so a layout that follows the keyboard shifts and the click is lost; `preventDefault()` on `mousedown` keeps focus.
 

@@ -15,3 +15,7 @@ The real testability move was extracting `assignRowsForMonth` to `src/utils/rowA
 ## Addendum: the drag session
 
 `dragUtils.ts` became `dragSession.ts`: a pure `DragSession` now makes every drag decision (click-or-drag threshold, pointer to day, whether a release writes), and `DragHandler` is its DOM adapter. The session is an internal seam of `DragHandler`, created there, never injected; there is still no `DragAttacher`, so this decision stands.
+
+## Addendum: rendering runs under vitest
+
+The claim that `BarRenderer.render()` cannot run in vitest was wrong: happy-dom plus a small shim for Obsidian's DOM helpers (`test/obsidian-dom.ts`) runs it unmodified. The decision rests on the one-adapter rule alone: `DragHandler` is still the only adapter, and the first phone version has no touch dragging. View tests drive the real `DragHandler` through `CalendarRenderer` (`src/view/CalendarRenderer.test.ts`).
