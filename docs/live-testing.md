@@ -34,5 +34,6 @@ What unit tests cannot reach: metadata-cache timing, real layout and real input.
 ## The phone and tablet layouts, in emulation
 
 - Size the window first (`require("electron").remote.getCurrentWindow().setSize(402, 874)`, 1100 x 850 for a tablet; lower the minimum size before it), then `obsidian vault=test-vault dev:mobile on`. It reloads the vault, and which layout you get is decided at that load, so reload after resizing. Afterwards `dev:mobile off` and put the window's old bounds back.
-- For a crowded list without writing notes, override `view.deps.source.items` in memory and call `view.list.render()`; a reload undoes it.
+- For a crowded list without writing notes, override `view.deps.source.items` in memory and call `view.list.render()`; a reload undoes it. Judge a new look on that (about 130 items a year, 8 overlapping), not on the few items of `test-vault`, and in both modes (swap `theme-dark` and `theme-light` on the body).
+- A hidden window does not repaint, so `dev:screenshot` saves the last frame it painted: a plausible picture of an earlier screen, while DOM reads are current. Before each shot run `w.show(); w.moveTop(); w.focus(); w.webContents.invalidate()` on that window (`w`), wait 0.5 s, shoot twice and keep the second. Check the picture shows what you just did.
 - Emulation has no on-screen keyboard, touch or sidebar swipes, and draws a scrollbar a phone does not: those need the real phone.
