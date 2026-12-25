@@ -30,8 +30,10 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode) or a **day window**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
 
-**Day window**: a run of consecutive days (`DayWindow`: a start and a count) drawn as a single row, crossing months and years. A first of a month after the row's first column is labelled "M/1".
+**Day window**: a run of consecutive days (`DayWindow`: a start and a count) drawn as a single row, crossing months and years. A first of a month after the row's first column is labelled "M/1" (hidden in a narrow calendar within two days of today).
 
 **Row** / **lane**: a row is one line of a view range (a month in the year view, the whole window in a strip), indexed from 0; `DaySpan.row` names it. A lane is a bar's stacking position inside its row (`Placement.lane`), capped by the range.
+
+**Narrow calendar**: a year or strip too narrow for every day label. All days still fit; only days 1, 5, 10 … 30, today and a month change are labelled, and one-day bars are plain colour. The stylesheet decides (`--lc-narrow`), by the calendar's own width.
 
 **Rolling strip** (`mountRollingStrip`): a 30-day day-window embed of the calendar, mounted by `obsidian-lhak-dashboard`, starting today and paged by 30 days. Implemented by `RollingStrip` (`view/RollingStrip.ts`), a sibling host to `LinearCalendarView` with its own resize policy (ADR-0001). Replaced the single-month month strip (68da6f5).

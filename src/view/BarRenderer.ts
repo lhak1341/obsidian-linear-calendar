@@ -4,7 +4,7 @@ import type { CalendarInteractions } from "./calendarInteractions";
 import { resolveLucideIconId } from "../lucide-icons";
 import { HUE_ORDER, hueColour } from "../constants";
 import type { RowRef } from "./GridRenderer";
-import { gridArea, type BarLayout, type RowSegment } from "../utils/barLayout";
+import { gridArea, isOneDay, type BarLayout, type RowSegment } from "../utils/barLayout";
 import { categoryOf } from "../utils/category";
 import { canDrag } from "../utils/dragSession";
 import { DragHandler } from "./DragHandler";
@@ -74,6 +74,7 @@ export class BarRenderer {
 		const area = gridArea(segment, lane, rowRef.weekdayOffset);
 		barEl.style.gridColumn = area.gridColumn;
 		barEl.style.gridRow = area.gridRow;
+		barEl.toggleClass("lc-bar-one-day", isOneDay(segment));
 		return barEl;
 	}
 

@@ -1,7 +1,7 @@
 import type { AlignMode, CalendarItem } from "../types";
 import { MAX_WATERFALL_ROWS } from "../constants";
 import { layoutBars, packSegments, type BarLayout, type DaySpan, type GhostPlacement, type RowSegment } from "./barLayout";
-import { dayNumber, daysInMonth } from "./dateUtils";
+import { MONTH_NAMES, dayNumber, daysInMonth } from "./dateUtils";
 
 /** A run of consecutive calendar days, possibly crossing a month or year. */
 export interface DayWindow {
@@ -29,6 +29,8 @@ export interface RangeCell {
 	weekday: number;
 	/** A window's first of a month after its first column; labelled "M/1". */
 	monthStart: boolean;
+	/** Keeps its label in a narrow calendar: 1, 5, 10, 15, 20, 25, 30. */
+	tick: boolean;
 }
 
 export interface RangeRow {
@@ -59,7 +61,8 @@ export interface ResolvedRange {
 	locate(date: Date): RangePosition | null;
 }
 
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The days a narrow calendar labels; day 30 to the 1st is close, which the stylesheet's collision rules settle. */
+const isTick = (day: number) => day === 1 || day % 5 === 0;
 
 export function resolveRange(range: ViewRange): ResolvedRange {
 	return range.kind === "year" ? resolveYear(range.year, range.alignMode) : resolveWindow(range);
@@ -75,7 +78,7 @@ function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
 		const weekdayOffset = offsetOf(month);
 		const firstDow = new Date(year, month, 1).getDay();
 		const cells = Array.from({ length: days }, (_, i): RangeCell => ({
-			year, month, day: i + 1, column: weekdayOffset + i, weekday: (firstDow + i) % 7, monthStart: false,
+			year, month, day: i + 1, column: weekdayOffset + i, weekday: (firstDow + i) % 7, monthStart: false, tick: isTick(i + 1),
 		}));
 		const emptyColumns = alignMode === "date" ? Array.from({ length: columns - days }, (_, i) => days + i) : [];
 		return { label, columns, weekdayOffset, cells, emptyColumns };
@@ -101,7 +104,7 @@ function resolveWindow(window: DayWindow): ResolvedRange {
 		const d = dayAt(window.start, column);
 		return {
 			year: d.getFullYear(), month: d.getMonth(), day: d.getDate(), column,
-			weekday: d.getDay(), monthStart: d.getDate() === 1 && column > 0,
+			weekday: d.getDay(), monthStart: d.getDate() === 1 && column > 0, tick: isTick(d.getDate()),
 		};
 	});
 	const row: RangeRow = {

@@ -35,12 +35,21 @@ describe("year rows", () => {
 		expect(rows.map((r) => r.label).join(" ")).toBe("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec");
 	});
 
+	it("marks the days a narrow calendar still labels: 1, 5, 10, 15, 20, 25 and 30", () => {
+		const { rows } = resolveRange({ kind: "year", year: 2026, alignMode: "weekday" });
+		const ticks = (row: number) => rows[row].cells.filter((c) => c.tick).map((c) => c.day);
+		expect(ticks(0)).toEqual([1, 5, 10, 15, 20, 25, 30]);
+		expect(ticks(1)).toEqual([1, 5, 10, 15, 20, 25]);
+		const strip = resolveRange({ kind: "window", start: new Date(2026, 10, 6), days: 30 }).rows[0].cells;
+		expect(strip.filter((c) => c.tick).map((c) => c.day)).toEqual([10, 15, 20, 25, 30, 1, 5]);
+	});
+
 	it("date-aligned: day N in column N-1, every month padded to 31 columns", () => {
 		const feb = resolveRange(year(2026)).rows[1];
 		expect(feb.columns).toBe(31);
 		expect(feb.weekdayOffset).toBe(0);
 		expect(feb.cells).toHaveLength(28);
-		expect(feb.cells[0]).toEqual({ year: 2026, month: 1, day: 1, column: 0, weekday: 0, monthStart: false });
+		expect(feb.cells[0]).toEqual({ year: 2026, month: 1, day: 1, column: 0, weekday: 0, monthStart: false, tick: true });
 		expect(feb.emptyColumns).toEqual([28, 29, 30]);
 	});
 

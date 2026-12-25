@@ -1,6 +1,18 @@
 import { describeItem } from "../utils/calendarItems";
 import type { BarInfo } from "./BarRenderer";
 import { hueColour } from "../constants";
+import { formatDayLabel } from "../utils/dateUtils";
+
+/** What a hovered grid element stands for, looked up by element. */
+export interface TooltipSources {
+	bar: (el: HTMLElement) => BarInfo | undefined;
+	day: (el: HTMLElement) => Date | undefined;
+}
+
+/** The stylesheet decides when a calendar is narrow and says so in `--lc-narrow`. */
+function isNarrow(el: HTMLElement): boolean {
+	return getComputedStyle(el).getPropertyValue("--lc-narrow").trim() === "1";
+}
 
 export class Tooltip {
 	private el: HTMLElement;
@@ -11,21 +23,25 @@ export class Tooltip {
 		this.el = parentEl.createDiv({ cls: "linear-calendar-tooltip lc-hidden" });
 	}
 
-	attach(container: HTMLElement, getBarInfo: (el: HTMLElement) => BarInfo | undefined): void {
+	/** Bars show their item; day cells show their date, only while the calendar is narrow and most lack a label. */
+	attach(container: HTMLElement, sources: TooltipSources): void {
 		if (this.attached) return;
 		this.attached = true;
 
 		container.addEventListener("mouseenter", (evt) => {
 			const target = evt.target as HTMLElement;
-			if (!target.classList.contains("calendar-bar")) return;
-			const barInfo = getBarInfo(target);
-			if (!barInfo) return;
-			this.show(barInfo, evt);
+			const barInfo = sources.bar(target);
+			if (barInfo) {
+				this.show(barInfo, evt);
+				return;
+			}
+			const day = sources.day(target);
+			if (day && isNarrow(target)) this.showText(formatDayLabel(day), evt);
 		}, true);
 
 		container.addEventListener("mousemove", (evt) => {
 			const target = evt.target as HTMLElement;
-			if (!target.classList.contains("calendar-bar")) return;
+			if (!target.closest(".calendar-bar, .lc-day-cell")) return;
 			if (this.visible) {
 				this.reposition(evt);
 			}
@@ -33,7 +49,7 @@ export class Tooltip {
 
 		container.addEventListener("mouseleave", (evt) => {
 			const target = evt.target as HTMLElement;
-			if (!target.classList.contains("calendar-bar")) return;
+			if (!target.matches(".calendar-bar, .lc-day-cell")) return;
 			const related = evt.relatedTarget as HTMLElement | null;
 			if (related && target.contains(related)) return;
 			this.hide();
@@ -88,8 +104,12 @@ export class Tooltip {
 	}
 
 	showForChip(name: string, evt: MouseEvent): void {
+		this.showText(name, evt);
+	}
+
+	private showText(text: string, evt: MouseEvent): void {
 		this.el.empty();
-		this.el.createDiv({ cls: "tooltip-title", text: name });
+		this.el.createDiv({ cls: "tooltip-title", text });
 		this.visible = true;
 		this.el.removeClass("lc-hidden");
 		this.reposition(evt);

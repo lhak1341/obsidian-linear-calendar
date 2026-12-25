@@ -6,6 +6,7 @@ import {
 	daysInMonth,
 	dateFromDayOfYear,
 	formatDateRange,
+	formatDayLabel,
 	formatISODate,
 	daysBetween,
 	monthsBetween,
@@ -270,4 +271,11 @@ describe("shiftMonth", () => {
 		expect(shiftMonth(2026, 3, -15)).toEqual({ year: 2025, month: 0 });
 	});
 	it("is a no-op for zero", () => expect(shiftMonth(2026, 7, 0)).toEqual({ year: 2026, month: 7 }));
+});
+
+describe("formatDayLabel", () => {
+	it("names the weekday, day and month", () => {
+		expect(formatDayLabel(new Date(2026, 2, 12))).toBe("Thu 12 Mar");
+		expect(formatDayLabel(new Date(2026, 10, 1))).toBe("Sun 1 Nov");
+	});
 });

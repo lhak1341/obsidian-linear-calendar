@@ -111,6 +111,8 @@ export class CalendarRenderer {
 		const range = resolveRange(config.range);
 		this.current = range;
 		const { dailyNoteColor, dailyNoteStyle, japaneseWeekdayLabels } = this.getSettings();
+		// The hovered cell or bar is about to be replaced, so no mouseleave will come from it.
+		this.tooltip.hide();
 
 		const rowRefs = this.gridRenderer.render({
 			range,
@@ -131,7 +133,10 @@ export class CalendarRenderer {
 
 		this.nowIndicator.render(rowRefs, range);
 
-		this.tooltip.attach(this.gridRenderer.getContainer(), this.barRenderer.getBarInfo.bind(this.barRenderer));
+		this.tooltip.attach(this.gridRenderer.getContainer(), {
+			bar: (el) => this.barRenderer.getBarInfo(el),
+			day: (el) => this.gridRenderer.dayAt(el),
+		});
 
 		this.host.afterRender?.();
 	}

@@ -1,5 +1,5 @@
 import type { RowRef } from "./GridRenderer";
-import { gridArea, type BarLayout, type RowSegment } from "../utils/barLayout";
+import { gridArea, isOneDay, type BarLayout, type RowSegment } from "../utils/barLayout";
 import { startDragSession, type DragMode, type DragSession, type DragSpan } from "../utils/dragSession";
 import type { DropCommitFn } from "../types";
 
@@ -116,6 +116,7 @@ export class DragHandler {
 		const homeOffset = scene.rowRefs.find((r) => r.row === homeRow)?.weekdayOffset ?? 0;
 		if (home) {
 			barEl.style.gridColumn = gridArea(home, 0, homeOffset).gridColumn;
+			barEl.toggleClass("lc-bar-one-day", isOneDay(home));
 			barEl.removeClass("lc-hidden");
 		} else {
 			barEl.addClass("lc-hidden");
@@ -142,6 +143,7 @@ export class DragHandler {
 
 			ghost.style.gridColumn = gridColumn;
 			ghost.style.gridRow = gridRow;
+			ghost.toggleClass("lc-bar-one-day", isOneDay(ghostSpan));
 			ghost.style.setProperty("--lc-hue", barHue);
 			(ghost.firstChild as HTMLElement).textContent = barLabel;
 

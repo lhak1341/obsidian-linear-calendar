@@ -134,6 +134,11 @@ export function packSegments(segments: RowSegment[], maxLanes: number): Placemen
 	return placements;
 }
 
+/** Whether a slice covers a single day; a narrow calendar draws it as plain colour. */
+export function isOneDay(span: DaySpan): boolean {
+	return span.startDay === span.endDay;
+}
+
 /**
  * CSS grid placement for a slice in `lane`: days run along columns, lanes stack below the header
  * (grid row 1).

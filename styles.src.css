@@ -788,8 +788,10 @@ button.lc-hue-auto:focus-visible {
 	}
 }
 
-/* ---- Narrow panel: stack day-number over weekday to save column width ---- */
-@container (max-width: 720px) {
+/* ---- Narrow panel: stack day-number over weekday to save column width ----
+   Inline labels need about 197px + 32rem; 720px at a 16px root. The labels are rem, so the point
+   moves with Obsidian's text size. */
+@container (max-width: calc(208px + 32rem)) {
 	.lc-day-cell {
 		flex-direction: column;
 		align-items: center;
@@ -804,6 +806,83 @@ button.lc-hue-auto:focus-visible {
 
 	.lc-days-grid {
 		grid-template-rows: 24px;
+	}
+}
+
+/* ---- Narrow calendar: every day fits, some labels drop out ----
+   The grid's rules measure .lc-month-row, so a strip follows the same rule (the toolbar's measure
+   the view). Stacked labels stop fitting at
+   about 125px + 18.25rem in a year (weekday mode, the wider) and 95px + 18.25rem in a strip (no
+   month column, 30 days); the switch sits just above each. --lc-narrow is also read by Tooltip.ts;
+   --lc-col-min lets a column shrink below its content (GridRenderer's grid template). */
+@container (max-width: calc(128px + 18.5rem)) {
+	.linear-calendar-container .lc-days-grid {
+		--lc-narrow: 1;
+		--lc-col-min: 0px;
+	}
+
+	/* The category chips go under the buttons; beside them they would run out of the pane. */
+	.linear-calendar-toolbar {
+		flex-wrap: wrap;
+	}
+
+	.linear-calendar-toolbar .lc-categories {
+		margin-left: 0;
+		justify-content: flex-start;
+	}
+}
+
+@container (max-width: calc(98px + 18.5rem)) {
+	.lc-embedded .lc-days-grid {
+		--lc-narrow: 1;
+		--lc-col-min: 0px;
+	}
+}
+
+@container style(--lc-narrow: 1) {
+	.lc-day-weekday,
+	.lc-day-cell:not(.lc-day-tick) .lc-day-num:not(.lc-today-circle) {
+		display: none;
+	}
+
+	/* Within two days of today's circle: hidden, a month-change label too. */
+	.lc-day-cell:has(.lc-today-circle) + .lc-day-cell .lc-day-num,
+	.lc-day-cell:has(.lc-today-circle) + .lc-day-cell + .lc-day-cell .lc-day-num,
+	.lc-day-cell:has(+ .lc-day-cell .lc-today-circle) .lc-day-num,
+	.lc-day-cell:has(+ .lc-day-cell + .lc-day-cell .lc-today-circle) .lc-day-num {
+		display: none;
+	}
+
+	/* Within two days of a strip's month-change label: hidden, except today. */
+	.lc-day-month-start + .lc-day-cell .lc-day-num:not(.lc-today-circle),
+	.lc-day-month-start + .lc-day-cell + .lc-day-cell .lc-day-num:not(.lc-today-circle),
+	.lc-day-cell:has(+ .lc-day-month-start) .lc-day-num:not(.lc-today-circle),
+	.lc-day-cell:has(+ .lc-day-cell + .lc-day-month-start) .lc-day-num:not(.lc-today-circle) {
+		display: none;
+	}
+
+	/* The circle is wider than today's column too: above its outline, which would cross the number. */
+	.lc-today-circle {
+		position: relative;
+		z-index: 16;
+	}
+
+	/* A label is wider than its column: at either edge it grows inward, or the pane would scroll. */
+	.lc-day-first-column {
+		align-items: flex-start;
+	}
+
+	.lc-day-last-column {
+		align-items: flex-end;
+	}
+
+	/* A bar's padding alone is wider than one day, and its two handles would cover it whole. */
+	.calendar-bar.lc-bar-one-day {
+		padding: 0;
+	}
+
+	.lc-bar-one-day > * {
+		display: none;
 	}
 }
 

@@ -111,6 +111,37 @@ describe("built styles.css", () => {
 		expect(value(ruleBody(css, "button.lc-tag-chip.is-auto"), "box-shadow")).toBe("inset 0 0 0 1.5px var(--lc-hue, var(--background-modifier-border))");
 	});
 
+	it("turns narrow by the calendar's own width and text size, a strip later than a year", async () => {
+		const css = await buildStyles();
+		const flag = (limit: string, host: string) =>
+			new RegExp(`@container \\(max-width: calc\\(${limit}\\)\\)\\s*\\{\\s*\\.${host} \\.lc-days-grid\\s*\\{\\s*--lc-narrow: 1;\\s*--lc-col-min: 0px;\\s*\\}`);
+		expect(css).toMatch(flag("128px \\+ 18\\.5rem", "linear-calendar-container"));
+		expect(css).toMatch(flag("98px \\+ 18\\.5rem", "lc-embedded"));
+	});
+
+	it("when narrow, hides labels that would collide with today's circle or a month change", async () => {
+		const css = await buildStyles();
+		const narrow = /@container style\(--lc-narrow: 1\)\s*\{([\s\S]*?\})\s*\}/.exec(css)?.[1] ?? "";
+		const hidden = [...narrow.matchAll(/([^{}]+)\{\s*display: none;\s*\}/g)]
+			.flatMap(([, selectors]) => selectors.split(",").map((s) => s.trim().replace(/\s+/g, " ")));
+		const plain = ".lc-day-num:not(.lc-today-circle)";
+		expect(hidden).toEqual(expect.arrayContaining([
+			".lc-day-weekday",
+			`.lc-day-cell:not(.lc-day-tick) ${plain}`,
+			// today's circle hides both neighbours on each side, a month label included
+			".lc-day-cell:has(.lc-today-circle) + .lc-day-cell .lc-day-num",
+			".lc-day-cell:has(.lc-today-circle) + .lc-day-cell + .lc-day-cell .lc-day-num",
+			".lc-day-cell:has(+ .lc-day-cell .lc-today-circle) .lc-day-num",
+			".lc-day-cell:has(+ .lc-day-cell + .lc-day-cell .lc-today-circle) .lc-day-num",
+			// a month label hides the same neighbours, but never today's circle
+			`.lc-day-month-start + .lc-day-cell ${plain}`,
+			`.lc-day-month-start + .lc-day-cell + .lc-day-cell ${plain}`,
+			`.lc-day-cell:has(+ .lc-day-month-start) ${plain}`,
+			`.lc-day-cell:has(+ .lc-day-cell + .lc-day-month-start) ${plain}`,
+			".lc-bar-one-day > *",
+		]));
+	});
+
 	it("styles the shared icon picker's suggestion rows", async () => {
 		const css = await buildStyles();
 		expect(value(ruleBody(css, ".lk-icon-suggest-item"), "display")).toBe("flex");

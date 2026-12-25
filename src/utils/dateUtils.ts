@@ -1,3 +1,6 @@
+export const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 /**
  * 1-indexed day of year. Jan 1 = 1, Dec 31 = 365 (or 366).
  */
@@ -80,6 +83,11 @@ export function dayNumber(d: Date): number {
 	return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
 }
 
+/** One day in words, e.g. "Thu 12 Mar". */
+export function formatDayLabel(d: Date): string {
+	return `${WEEKDAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+}
+
 export function formatDateRange(start: Date, end: Date): string {
 	const fmt = (d: Date) =>
 		`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -144,25 +152,11 @@ export function projectAnniversaryDates(
 export function monthBoundaries(
 	year: number,
 ): { name: string; startDay: number; days: number }[] {
-	const names = [
-		"Jan",
-		"Feb",
-		"Mar",
-		"Apr",
-		"May",
-		"Jun",
-		"Jul",
-		"Aug",
-		"Sep",
-		"Oct",
-		"Nov",
-		"Dec",
-	];
 	const result: { name: string; startDay: number; days: number }[] = [];
 	for (let m = 0; m < 12; m++) {
 		const firstOfMonth = new Date(year, m, 1);
 		result.push({
-			name: names[m],
+			name: MONTH_NAMES[m],
 			startDay: dayOfYear(firstOfMonth),
 			days: daysInMonth(year, m),
 		});

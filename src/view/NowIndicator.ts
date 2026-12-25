@@ -62,7 +62,7 @@ export class NowIndicator {
 
 		const outline = daysGrid.createDiv({ cls: "lc-today-column" });
 		// Percentage-based left/width reflows with the grid on container resize.
-		// Grid uses repeat(totalCols, 1fr) so each column is exactly 100%/totalCols wide.
+		// Right while columns are equal: wide or narrow, not just above the narrow point (view/CLAUDE.md).
 		outline.style.left = `${(column / rowRef.totalCols) * 100}%`;
 		outline.style.width = `${100 / rowRef.totalCols}%`;
 		this.createdElements.push(outline);

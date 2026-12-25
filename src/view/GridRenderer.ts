@@ -49,6 +49,7 @@ export interface GridRenderOptions {
 export class GridRenderer {
 	private containerEl: HTMLElement;
 	private rowRefs: RowRef[] = [];
+	private dayOfCell = new WeakMap<HTMLElement, Date>();
 	private onDayClick?: (year: number, month: number, day: number) => void;
 	private onDayDblClick?: (year: number, month: number, day: number) => void;
 	private onDayContextMenu?: (year: number, month: number, day: number, event: MouseEvent) => void;
@@ -88,12 +89,16 @@ export class GridRenderer {
 			rowEl.createDiv({ cls: "lc-month-label", text: range.label });
 
 			const daysGrid = rowEl.createDiv({ cls: "lc-days-grid" });
-			daysGrid.style.gridTemplateColumns = `repeat(${range.columns}, 1fr)`;
+			daysGrid.style.gridTemplateColumns = `repeat(${range.columns}, minmax(var(--lc-col-min, auto), 1fr))`;
 
 			for (const cell of range.cells) {
 				const cellEl = daysGrid.createDiv({ cls: "lc-day-cell" });
 				cellEl.style.gridColumn = `${cell.column + 1}`;
 				this.populateDayCell(cellEl, cell);
+				if (cell.tick) cellEl.addClass("lc-day-tick");
+				if (cell.column === 0) cellEl.addClass("lc-day-first-column");
+				if (cell.column === range.columns - 1) cellEl.addClass("lc-day-last-column");
+				this.dayOfCell.set(cellEl, new Date(cell.year, cell.month, cell.day));
 				if (cell.monthStart) {
 					cellEl.addClass("lc-day-month-start");
 					cellEl.querySelector(".lc-day-num")?.setText(`${cell.month + 1}/1`);
@@ -166,6 +171,11 @@ export class GridRenderer {
 
 	getContainer(): HTMLElement {
 		return this.containerEl;
+	}
+
+	/** The day a `.lc-day-cell` stands for; undefined for a blank cell. */
+	dayAt(cellEl: HTMLElement): Date | undefined {
+		return this.dayOfCell.get(cellEl);
 	}
 
 	getRowRefs(): RowRef[] {

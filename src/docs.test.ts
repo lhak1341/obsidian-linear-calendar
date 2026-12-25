@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * GLOSSARY.md and every src/**​/CLAUDE.md describe code, so a symbol or file they name must still
+ * GLOSSARY.md, docs/live-testing.md and every src/**​/CLAUDE.md describe code, so a symbol or file they name must still
  * exist. This catches the drift where a module is renamed or deleted and its docs keep the old name
  * (`mountMonthStrip` outlived its module by a release in 4 docs). It cannot catch a moved duty
  * whose prose names no deleted symbol: that stays the root CLAUDE.md's grep rule. ADRs, specs and
@@ -20,6 +20,7 @@ const src = join(root, "src");
 const EXTERNAL_NAMES = new Set([
 	"lhakZettel", // the live vault's name
 	"offsetLeft", // DOM property the view docs warn against
+	"scrollWidth", // DOM property a live overflow check reads
 	"mousePressed", "mouseMoved", "mouseReleased", // CDP Input.dispatchMouseEvent types
 	"addLegacySettingsCompat", // obsidian-calendar-notes' API, read for daily-note settings
 ]);
@@ -37,7 +38,7 @@ function walk(dir: string, keep: (path: string) => boolean): string[] {
 	});
 }
 
-const docs = [join(root, "GLOSSARY.md"), ...walk(src, (p) => p.endsWith("CLAUDE.md"))];
+const docs = [join(root, "GLOSSARY.md"), join(root, "docs/live-testing.md"), ...walk(src, (p) => p.endsWith("CLAUDE.md"))];
 // Not this file: its own comments name the drift it guards against.
 const self = fileURLToPath(import.meta.url);
 const sources = walk(src, (p) => p.endsWith(".ts") && p !== self).map((p) => readFileSync(p, "utf8"));

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { gridArea, layoutBars, splitByMonth } from "./barLayout";
+import { gridArea, isOneDay, layoutBars, splitByMonth } from "./barLayout";
 import type { CalendarItem } from "../types";
 
 function item(start: Date, end: Date, title = "T"): CalendarItem {
@@ -195,5 +195,13 @@ describe("gridArea", () => {
 
 	it("a single day spans 1", () => {
 		expect(gridArea({ row: 0, startDay: 15, endDay: 15 }, 0, 0).gridColumn).toBe("15 / span 1");
+	});
+});
+
+describe("isOneDay", () => {
+	it("goes by the slice drawn in the row, not the item's whole span", () => {
+		const [january, february] = splitByMonth(new Date(2024, 0, 31), new Date(2024, 1, 4), 2024);
+		expect(isOneDay(january)).toBe(true);
+		expect(isOneDay(february)).toBe(false);
 	});
 });
