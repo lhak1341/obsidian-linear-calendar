@@ -71,7 +71,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 - A press on a button must not blur the field (`mousedown` is prevented on the card): the keyboard would drop, the bar move, and the tap miss. The title and chips are built once and updated in place for the same reason.
 - What the form can't show (`unreadableMessage`) is listed under the chips, not in a picker, where a save could pass it unseen.
 - The category picker offers every calendar tag in the vault (`readVaultNames`, read once, when first needed) and in the settings: the day list's run misses a category last used in spring.
-- Every phone hue comes from `phoneHues`: the normal run's categories first, then the caller's.
+- Every phone hue comes from `phoneHues`: the normal run's categories first, then the caller's. An automatic hue depends on the order of everything passed in, so compute a surface's hues once and share them: recomputing per picker, or from one month's items, changed a category's colour while the form was open.
 
 ## Repaints: CalendarRenderer keeps itself fresh
 
