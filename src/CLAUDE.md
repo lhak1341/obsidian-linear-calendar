@@ -72,8 +72,10 @@
 
 ## Daily notes
 
-- `DailyNotes` (`DailyNotes.ts`) is the only place the daily-note filename format and folder are known: hosts call `get(day)` and `create(day)` with a `CalendarDay`. The plugin owns one instance (built in `onload`) and passes it to the view and every rolling strip.
-- Folder and format come from another plugin's settings, which fire no event, so `get` compares a `folder|format` signature with the one the index was built from and rebuilds on a mismatch. Vault events drop the index only for markdown files under the folder (or a folder holding it); `onChange` notifies debounced (300ms).
+- `DailyNotes` (`DailyNotes.ts`) is the only code that talks to `obsidian-calendar-notes`, which finds and creates every daily note (its `src/api.ts` is the contract). Hosts call `get(day)`, `canCreate()` and `create(day)` with a `CalendarDay`. The plugin owns one instance (built in `onload`) and passes it to the view and every rolling strip.
+- Without calendar-notes there are no daily notes: nothing is marked and no host offers to create one. There is no fallback to Obsidian's core Daily notes, on purpose: a second way to create a note skipped the template's rollover.
+- calendar-notes can load later, be reloaded or be turned off, so its `api` is looked up on every call and never stored. Its `calendar-notes:changed` workspace event covers notes, settings and the `api` coming or going; `onChange` passes it on debounced (300ms).
+- `create` resolving null means calendar-notes has already told the user, so show nothing more.
 
 ## Note creation
 

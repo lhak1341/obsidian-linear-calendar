@@ -34,7 +34,7 @@ The property names are the defaults. If your notes already use others, change th
 You rarely need to open a note to manage it. Everything below happens on the timeline itself, and the plugin writes the result back to each note's frontmatter.
 
 - **Drag to reschedule.** Drag a bar to a new date, or drag its edges to change how long it lasts. For notes made with the Create event command, the date at the start of the filename is renamed to match.
-- **Right-click a day to create an event.** A form asks for the title, tag, icon, start and end date and a description, then makes the note in the folder you chose, with an optional Templater template. If the day has no daily note yet, the same menu offers to create one.
+- **Right-click a day to create an event.** A form asks for the title, tag, icon, start and end date and a description, then makes the note in the folder you chose, with an optional Templater template. If the day has no daily note yet, the same menu offers to create one (with [Calendar Notes](https://github.com/lhak1341/obsidian-calendar-notes) installed).
 - **Right-click a bar to edit it.** *Edit event* opens the same form, filled in. The menu also opens the note, opens it in a new tab, or copies a link to it.
 - **Repeat events every year.** Switch on *Anniversary* and the event comes back on the same date each year, drawn with a dashed border. A birthday (tag `linear-calendar/birthday`) shows the age it turns on later years.
 - **Remind yourself.** *Remind me* adds a translucent ghost bar at a later date: a week, a month, six months or a year on, or any date you pick. Click it when the time comes to start a new note there.
@@ -59,7 +59,7 @@ A tablet shows the same year timeline as the desktop, and taps open the same pan
 - **Year timeline.** All twelve months as rows, each note a bar from its start date to its end date (single-day notes get a point marker). Switch the columns between calendar date and weekday.
 - **Colour and icon by tag.** Notes are grouped by their `linear-calendar/*` subtag. Each tag takes one of the theme's eight hues (or grey), so colours follow your theme and light or dark mode. Tags take the hues in order, or click a tag in the settings tab to choose its hue and a Lucide icon. Colours saved by an older version move to the nearest hue the first time this one loads.
 - **Hover tooltips** with the title, date range and an optional description.
-- **Daily note markers.** Days with an existing daily note are tinted or underlined, in the colour and style you pick.
+- **Daily note markers.** Days with an existing daily note are tinted or underlined, in the colour and style you pick. Daily notes come from the [Calendar Notes](https://github.com/lhak1341/obsidian-calendar-notes) plugin; without it, no day is marked.
 - **Your own frontmatter.** Every property name (title, start and end date, icon, anniversary, reminder, description) can be remapped in settings, so it works with the schema you already have.
 
 ## Settings at a glance

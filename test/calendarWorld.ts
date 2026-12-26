@@ -28,14 +28,14 @@ function changeSource() {
 }
 
 export function setup(items: CalendarItem[], dailyNotes: Record<string, string> = {}) {
-	const vault = { items, dailyNotes };
+	const vault = { items, dailyNotes, canCreateDailyNotes: true };
 	const itemChanges = changeSource();
 	const dailyChanges = changeSource();
 	const settingsChanges = new SettingsChanges();
 	const settings = settingsFromSaved({ newEventFolder: "Events" });
 	const openLinkText = vi.fn(async (_path: string, _source: string, _newTab: boolean) => {});
 	const eventNotes = fakeEventNotes();
-	const createDailyNote = vi.fn(async (at: CalendarDay) => Object.assign(new TFile(), { path: `Daily/${formatISODate(at)}.md` }));
+	const createDailyNote = vi.fn(async (at: CalendarDay): Promise<TFile | null> => Object.assign(new TFile(), { path: `Daily/${formatISODate(at)}.md` }));
 	const dailyNoteAt = (at: CalendarDay) => {
 		const path = vault.dailyNotes[formatISODate(at)];
 		return path ? Object.assign(new TFile(), { path }) : undefined;
@@ -46,7 +46,7 @@ export function setup(items: CalendarItem[], dailyNotes: Record<string, string> 
 			items: (first, last) => vault.items.filter((i) => i.dateEnd >= first && i.dateStart <= last),
 			onChange: itemChanges.onChange,
 		},
-		dailyNotes: { get: dailyNoteAt, create: createDailyNote, onChange: dailyChanges.onChange } as unknown as DailyNotes,
+		dailyNotes: { canCreate: () => vault.canCreateDailyNotes, get: dailyNoteAt, create: createDailyNote, onChange: dailyChanges.onChange } as unknown as DailyNotes,
 		eventNotes,
 		getSettings: () => settings,
 		settingsChanges,

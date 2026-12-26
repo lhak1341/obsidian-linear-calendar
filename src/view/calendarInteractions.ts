@@ -31,10 +31,11 @@ export function createInteractions(deps: EventFormDeps): CalendarInteractions {
 	};
 }
 
-/** Creates `day`'s daily note and opens it; a failure is logged and shown as a Notice. */
+/** Creates `day`'s daily note and opens it. calendar-notes reports its own failures; any other is logged and shown as a Notice. */
 export async function createDailyNote(app: App, dailyNotes: DailyNotes, day: CalendarDay): Promise<void> {
 	try {
 		const file = await dailyNotes.create(day);
+		if (!file) return;
 		await app.workspace.openLinkText(file.path, "", false);
 	} catch (err) {
 		console.error("[linear-calendar] create daily note failed:", err);

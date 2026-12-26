@@ -192,7 +192,7 @@ export class LinearCalendarView extends ItemView {
 	private showDayContextMenu(day: CalendarDay, event: MouseEvent): void {
 		const menu = new Menu();
 		const { dailyNotes } = this.deps;
-		if (!dailyNotes.get(day)) {
+		if (dailyNotes.canCreate() && !dailyNotes.get(day)) {
 			menu.addItem((item) =>
 				item.setTitle("Create daily note")
 					.setIcon("file-plus")

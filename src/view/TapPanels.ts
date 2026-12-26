@@ -99,7 +99,7 @@ export class TapPanels {
 			panel.addAction("calendar-plus", "Create event", () => openEventForm(this.deps, { day }));
 			const dailyNote = dailyNotes.get(day);
 			if (dailyNote) panel.addAction("file-text", "Open daily note", () => this.openNote(dailyNote.path));
-			else panel.addAction("file-plus", "Create daily note", () => void createDailyNote(app, dailyNotes, day));
+			else if (dailyNotes.canCreate()) panel.addAction("file-plus", "Create daily note", () => void createDailyNote(app, dailyNotes, day));
 		}).open();
 	}
 

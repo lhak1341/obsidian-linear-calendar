@@ -23,8 +23,12 @@ async function openPhone(items: CalendarItem[], dailyNotes?: Record<string, stri
 	return { ...world, view };
 }
 
-async function openTablet(items: CalendarItem[], dailyNotes?: Record<string, string>) {
+const openTablet = (items: CalendarItem[], dailyNotes?: Record<string, string>) => {
 	Object.assign(Platform, { isMobile: true, isTablet: true });
+	return openYear(items, dailyNotes);
+};
+
+async function openYear(items: CalendarItem[], dailyNotes?: Record<string, string>) {
 	const world = setup(items, dailyNotes);
 	const view = new LinearCalendarView({ app: world.deps.app } as unknown as WorkspaceLeaf, world.deps);
 	document.body.append(view.contentEl);
@@ -410,6 +414,28 @@ describe("tapping a day", () => {
 		expect(createDailyNote.mock.calls).toEqual([[day("2026-06-21")]]);
 		expect(openLinkText.mock.lastCall).toEqual(["Daily/2026-06-21.md", "", false]);
 	});
+
+	it("offers no daily note to create when none can be, and still opens one that is there", async () => {
+		const { vault } = await openPhone([], { "2026-06-20": "Daily/there.md" });
+		vault.canCreateDailyNotes = false;
+		mouse(line("2026-06-20"), "click");
+		expect(button("Open daily note")).toBeDefined();
+		press("Open daily note");
+
+		mouse(line("2026-06-21"), "click");
+		expect(button("Create event")).toBeDefined();
+		expect(button("Create daily note")).toBeUndefined();
+	});
+
+	it("opens nothing when the daily note was not created", async () => {
+		const { openLinkText, createDailyNote } = await openPhone([]);
+		createDailyNote.mockResolvedValueOnce(null);
+		mouse(line("2026-06-21"), "click");
+		press("Create daily note");
+		await vi.advanceTimersByTimeAsync(0);
+		expect(createDailyNote).toHaveBeenCalledTimes(1);
+		expect(openLinkText).not.toHaveBeenCalled();
+	});
 });
 
 describe("the phone's top row", () => {
@@ -433,10 +459,26 @@ describe("the phone's top row", () => {
 	});
 });
 
+const cell = (month: number, date: number) =>
+	the(String(date), [...all(".lc-month-row")[month - 1].querySelectorAll<HTMLElement>(".lc-day-cell")][date - 1]);
+
+describe("a desktop day's menu", () => {
+	const menuOn = (month: number, date: number) => {
+		mouse(cell(month, date), "contextmenu");
+		return Menu.shown?.items.map(({ title }) => title);
+	};
+
+	it("offers a daily note only on a day without one, and only when one can be created", async () => {
+		const { vault } = await openYear([], { "2026-03-10": "Daily/2026-03-10.md" });
+		expect(menuOn(3, 10)).toEqual(["Create event"]);
+		expect(menuOn(3, 11)).toEqual(["Create daily note", "Create event"]);
+		vault.canCreateDailyNotes = false;
+		expect(menuOn(3, 11)).toEqual(["Create event"]);
+	});
+});
+
 describe("a tablet's year", () => {
 	const bar = (title: string) => the(title, all(".calendar-bar").find((el) => el.textContent === title));
-	const cell = (month: number, date: number) =>
-		the(String(date), [...all(".lc-month-row")[month - 1].querySelectorAll<HTMLElement>(".lc-day-cell")][date - 1]);
 
 	it("opens an item's details on a tap, with no menu on a long press", async () => {
 		const { openLinkText, eventNotes } = await openTablet([item("Renew", "2026-03-10", "2026-03-10", { kind: "reminder" })]);

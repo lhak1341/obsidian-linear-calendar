@@ -22,11 +22,11 @@ const EXTERNAL_NAMES = new Set([
 	"offsetLeft", // DOM property the view docs warn against
 	"scrollWidth", // DOM property a live overflow check reads
 	"mousePressed", "mouseMoved", "mouseReleased", // CDP Input.dispatchMouseEvent types
-	"addLegacySettingsCompat", // obsidian-calendar-notes' API, read for daily-note settings
 ]);
 
 /** `.ts` files the docs name that live in another repo. */
 const EXTERNAL_PATHS = new Set([
+	"src/api.ts", // obsidian-calendar-notes' API, which DailyNotes calls
 	"CalendarPanel.ts", // obsidian-lhak-dashboard's src/panels/CalendarPanel.ts, the rolling strip's host
 ]);
 

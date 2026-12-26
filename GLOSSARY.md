@@ -28,7 +28,7 @@ Domain terms as this repo uses them. Code names in backticks.
 
 **Drag session** (`DragSession`, `utils/dragSession.ts`): one press on a bar, from mousedown to mouseup, and every decision it makes: whether a body press is a click or a drag (4px on either axis; a handle press drags at once), which day the pointer is on, and what the release writes (nothing when the dates did not change). Refuses to start on a grid that measures no width. `DragHandler` is its DOM adapter.
 
-**Daily note**: the note for one date, located via another plugin's folder and format settings. Looked up only through `DailyNotes.get(day)`.
+**Daily note**: the note for one date, found and created by `obsidian-calendar-notes`; without that plugin there are none. Looked up only through `DailyNotes.get(day)`.
 
 **View range** (`ViewRange`, `utils/viewRange.ts`): what one calendar shows. A plain value a host builds: a **year** (12 rows, one per month; carries the align mode), a **day window** or a **day list**. `resolveRange` answers every per-range question: its rows and the cells each holds, its `first` and `last` day (what the data source is asked for), its bar layout, and where a date sits (`locate`). Renderers ask it instead of branching on the kind.
 
