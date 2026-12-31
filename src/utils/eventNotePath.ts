@@ -1,7 +1,6 @@
 import { moment, normalizePath } from "obsidian";
 import { toLocalDate, type CalendarDay } from "./calendarDay";
 
-/** The two settings that define where new event notes live and how they are named. */
 export interface EventNoteConfig {
 	/** `newEventFolder`; empty = vault root. */
 	folder: string;
@@ -35,7 +34,7 @@ export function isEventNotePath(filePath: string, cfg: EventNoteConfig): boolean
 	return normalizePath(dirPath || "/") === normalizePath(cfg.folder || "/");
 }
 
-/** Whether `basename` starts with `date`'s prefix followed by a space — i.e. was named by `fileBaseName`. */
+/** Whether `basename` starts with `date`'s prefix followed by a space, as `fileBaseName` writes it. */
 export function hasDatePrefix(basename: string, date: CalendarDay, cfg: EventNoteConfig): boolean {
 	return basename.startsWith(`${datePrefix(date, cfg)} `);
 }
@@ -52,4 +51,10 @@ export function freePath(base: string, extension: string, exists: (path: string)
 		path = normalizePath(`${base} ${n}.${extension}`);
 	}
 	return path;
+}
+
+/** Where a new event note goes: in the event folder, under the first free name. */
+export function newNotePath(date: CalendarDay, title: string | undefined, cfg: EventNoteConfig, exists: (path: string) => boolean): string {
+	const name = fileBaseName(date, title, cfg);
+	return freePath(cfg.folder ? `${cfg.folder}/${name}` : name, "md", exists);
 }

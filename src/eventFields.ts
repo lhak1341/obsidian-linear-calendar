@@ -10,7 +10,7 @@ export interface EventFields {
 	title?: string;
 	/** Full subtag, e.g. "linear-calendar/work". Omit for the bare "linear-calendar" gate tag. */
 	tag?: string;
-	/** Omitted means no, except that a replace then keeps a value that can't be read. */
+	/** Omitted, a replace writes no, but keeps a value that can't be read. */
 	anniversary?: boolean;
 	icon?: string;
 	dateEnd?: CalendarDay;
@@ -45,7 +45,6 @@ function isUnreadableFlag(value: unknown): boolean {
 	return !isEmpty(value) && flagValue(value) === undefined;
 }
 
-/** Whether a frontmatter value is there but is neither text nor a number (a list, a checkbox, …). */
 function isUnreadableText(value: unknown): boolean {
 	return !isEmpty(value) && textValue(value) === undefined;
 }
@@ -97,10 +96,9 @@ export function applyFields(fm: Frontmatter, mapping: ColumnMapping, date: Calen
 
 /**
  * The inverse of `applyFields`: a note's start date (null if absent or unparseable) and its
- * `EventFields`, read through the column mapping. `title` is the frontmatter value, or
- * undefined when it is not text or a number (always so for `titleProp` `"__filename__"`, which is no
- * frontmatter key) — the caller picks its own fallback (a filename, a date-prefix-stripped
- * filename, or blank).
+ * `EventFields`. `title` is undefined when it is neither text nor a number (always so for
+ * `titleProp` `"__filename__"`, which is no frontmatter key): callers need different fallbacks,
+ * so each picks its own.
  * `tag` is the first `linear-calendar/*` subtag; a note with only the bare gate tag has none.
  */
 export function readEventFields(fm: Frontmatter, mapping: ColumnMapping): { date: CalendarDay | null; fields: EventFields } {

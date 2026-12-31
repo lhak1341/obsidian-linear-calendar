@@ -11,9 +11,8 @@ export interface MappedDisplayFields {
 }
 
 /**
- * Whether a note is gated into the calendar: tagged #linear-calendar (or a subtag) either
- * in frontmatter (`rawFmTags`, no "#" prefix) or inline in the note body (`inlineTags`, "#"
- * prefix required — that's how Obsidian's metadataCache reports inline tags).
+ * Whether a note may appear on the calendar. Obsidian's metadataCache gives frontmatter tags
+ * (`rawFmTags`) without a "#" and tags in the note's body (`inlineTags`) with one.
  */
 export function hasGateTag(rawFmTags: unknown, inlineTags: string[]): boolean {
 	const fmTags = coerceTags(rawFmTags);
@@ -23,12 +22,7 @@ export function hasGateTag(rawFmTags: unknown, inlineTags: string[]): boolean {
 	);
 }
 
-/**
- * Reads the display fields off a note's frontmatter via ColumnMapping, for mapFrontmatterToItem
- * and `readEventFields` (eventFields.ts, which the event-note flows use). Returns raw
- * matches only — title resolution (the "__filename__" sentinel + its basename fallback)
- * is intentionally caller-specific; don't fold it in here.
- */
+/** Leaves the title out on purpose: callers need different fallbacks for a note without one, so don't fold it in here. */
 export function extractDisplayFields(
 	frontmatter: Record<string, unknown>,
 	mapping: ColumnMapping,
@@ -44,11 +38,7 @@ export function extractDisplayFields(
 	return { tags, icon, anniversary, description };
 }
 
-/**
- * Maps a note's frontmatter into a CalendarItem, or null if the note isn't a
- * calendar entry. Gate: only notes tagged #linear-calendar (or a subtag) are
- * mapped — frontmatter.tags carries no "#" prefix, inlineTags does.
- */
+/** Null when the note lacks the gate tag (`hasGateTag`) or a start date that can be read. */
 export function mapFrontmatterToItem(
 	frontmatter: Record<string, unknown> | undefined,
 	inlineTags: string[],
@@ -92,14 +82,7 @@ export function mapFrontmatterToItem(
 	};
 }
 
-/**
- * Derives a synthetic ghost item from a real item's note when that note also
- * carries a remindProp date — e.g. a note dated today can additionally ghost
- * itself onto a future date as a reminder. Returns null when remindProp is
- * unset or unparseable. The ghost has no independent existence: it shares the
- * source note's filePath, title, tags, and icon, just a different single-day
- * dateStart/dateEnd and kind "reminder".
- */
+/** The one-day ghost shown beside `item` on its note's reminder date; null when there is no date to read. It still points at that note. */
 export function deriveReminderItem(
 	item: RawCalendarItem,
 	frontmatter: Record<string, unknown>,

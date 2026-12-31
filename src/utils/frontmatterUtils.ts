@@ -19,8 +19,7 @@ export function coerceTags(raw: unknown): string[] {
 /**
  * Resolves the tags array to write for a note: strips any existing bare `linear-calendar`
  * gate tag or subtag, then puts the resolved calendar tag (trimmed `tag`, or the bare gate
- * tag when blank/omitted) at the front. `existingTags` accepts whatever shape frontmatter.tags
- * comes in as (array, single string/number, or absent).
+ * tag when blank/omitted) at the front, since a note's first subtag is its category.
  */
 export function resolveCalendarTags(existingTags: unknown, tag: string | undefined): string[] {
 	const calendarTag = tag?.trim() || "linear-calendar";

@@ -8,7 +8,7 @@ import { REMIND_SHORTCUTS, moveAnniversarySwitch, takeRemindShortcut, unreadable
 import type { EventFormState, RemindUnit } from "./eventForm";
 import { isTitleFixed, openFormState, submitForm } from "./eventFormNote";
 import { parseDateString, today, type CalendarDay } from "./utils/calendarDay";
-import { eventNoteConfig, fileBaseName } from "./utils/eventNotePath";
+import { eventNoteConfig, newNotePath } from "./utils/eventNotePath";
 
 /** The create and edit form on desktop and tablets; a phone gets the `CaptureBar`. Open it with `openEventForm`. */
 export class CreateEventModal extends Modal {
@@ -233,7 +233,7 @@ export class CreateEventModal extends Modal {
 			.addButton((btn) => btn.setButtonText(this.isEditing ? "Save" : "Create").setCta().onClick(() => this.submit()));
 
 		this.contentEl.addEventListener("keydown", (event: KeyboardEvent) => {
-			// Only plain text-ish inputs submit: Enter must stay a newline in the textarea and a click on buttons/selects.
+			// Enter must stay a newline in the textarea and a click on buttons/selects.
 			if (event.key === "Enter" && !event.isComposing && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
 				event.preventDefault();
 				this.submit();
@@ -257,10 +257,8 @@ export class CreateEventModal extends Modal {
 			this.filenamePreviewEl.setText("");
 			return;
 		}
-		const cfg = eventNoteConfig(this.settings);
-		const folder = cfg.folder;
-		const name = `${fileBaseName(date, this.form.title, cfg)}.md`;
-		this.filenamePreviewEl.setText(`Will be created as: ${folder ? `${folder}/${name}` : name}`);
+		const path = newNotePath(date, this.form.title, eventNoteConfig(this.settings), (p) => !!this.app.vault.getAbstractFileByPath(p));
+		this.filenamePreviewEl.setText(`Will be created as: ${path}`);
 	}
 
 	private submit(): void {

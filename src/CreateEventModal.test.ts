@@ -6,14 +6,13 @@ import { fakeEventNotes } from "../test/fakeEventNotes";
 import { CreateEventModal } from "./CreateEventModal";
 import { settingsFromSaved } from "./savedSettings";
 
-/** The form as a user fills it. Fields are found by their label, so moving one breaks nothing. */
-
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-function openForm(note?: { path: string; frontmatter: Record<string, unknown> }) {
+function openForm(note?: { path: string; frontmatter: Record<string, unknown> }, takenPath?: string) {
 	const file = note && Object.assign(new TFile(), { path: note.path });
+	const taken = Object.assign(new TFile(), { path: takenPath });
 	const app = {
-		vault: { getAbstractFileByPath: (path: string) => (path === file?.path ? file : null) },
+		vault: { getAbstractFileByPath: (path: string) => [file, taken].find((f) => f?.path === path) ?? null },
 		metadataCache: { getFileCache: () => ({ frontmatter: note?.frontmatter }) },
 	} as unknown as App;
 	const eventNotes = fakeEventNotes();
@@ -196,6 +195,15 @@ describe("editing a note", () => {
 });
 
 describe("creating a note", () => {
+	it("previews the name the note will get when the plain one is taken", () => {
+		openForm(undefined, "2026-03-01 Talk.md");
+		const preview = () => document.querySelector(".lc-create-event-filename")?.textContent;
+		fill(field("Title"), "Talk");
+		expect(preview()).toBe("Will be created as: 2026-03-01 Talk 1.md");
+		fill(field("Date"), "2026-03-02");
+		expect(preview()).toBe("Will be created as: 2026-03-02 Talk.md");
+	});
+
 	it("passes on what was typed, does not open the note, and closes", () => {
 		const { create, update } = openForm();
 		fill(field("Title"), "Trip");

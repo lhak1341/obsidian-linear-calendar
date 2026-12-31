@@ -134,6 +134,16 @@ describe("move", () => {
 		expect(fm.remindOn).toBe("2026-03-07");
 	});
 
+	it("keeps a reminder one month before the event one month before it", async () => {
+		const v = makeVault();
+		v.addFile("Archive/note.md", { dateStart: "2026-03-21", remindOn: "2026-02-21" });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		await notes.move("Archive/note.md", day("2026-03-21"), day("2026-04-21"), day("2026-04-21"));
+
+		expect(v.disk.get("Archive/note.md")!.remindOn).toBe("2026-03-21");
+	});
+
 	it("carries a reminder that sits on 1970-01-01, which is day 0", async () => {
 		const v = makeVault();
 		v.addFile("Archive/note.md", { dateStart: "1969-12-30", remindOn: "1970-01-01" });
@@ -418,6 +428,19 @@ describe("promoteReminder", () => {
 		expect(promoted.tags).toEqual(["linear-calendar/work"]);
 		expect("remindOn" in v.disk.get("Events/2026-03-01 Talk.md")!).toBe(false);
 		expect(v.openLinkText).not.toHaveBeenCalled();
+	});
+
+	it.each([["before", "2026-02-21"], ["on", "2026-03-21"]])("gives the new note no reminder when the old one is %s the event's day", async (_when, remindOn) => {
+		const v = makeVault();
+		v.addFile("Archive/Talk.md", { dateStart: "2026-03-21", remindOn });
+		const notes = new ObsidianEventNotes(v.app, makeSettings);
+
+		expect(await notes.promoteReminder("Archive/Talk.md")).toBe(true);
+
+		const promoted = v.disk.get(`Events/${remindOn} Talk.md`)!;
+		expect(promoted.dateStart).toBe(remindOn);
+		expect(promoted).not.toHaveProperty("remindOn");
+		expect(v.disk.get("Archive/Talk.md")).not.toHaveProperty("remindOn");
 	});
 
 	it("promotes a note dated 1970-01-01, and one reminding then: day 0", async () => {

@@ -15,9 +15,8 @@ export interface EventFormDeps {
 }
 
 /**
- * Opens the create form on `day` (today when absent), or the edit form on the note at
- * `editFilePath`: the capture bar on a phone, the modal elsewhere, a tablet included. Call it
- * straight from the tap: iOS raises the keyboard only for a focus made inside one.
+ * The capture bar on a phone, the modal elsewhere, a tablet included. `day` is today when absent.
+ * Call it straight from the tap: iOS raises the keyboard only for a focus made inside one.
  */
 export function openEventForm(deps: EventFormDeps, { day, editFilePath }: { day?: CalendarDay; editFilePath?: string } = {}): void {
 	const form = Platform.isPhone

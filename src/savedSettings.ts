@@ -4,15 +4,11 @@ import type { PluginSettings, TagHue } from "./types";
 import { tagHueFromSaved } from "./utils/colorUtils";
 
 /**
- * The plugin's settings from its saved data (`loadData()`), filled from the defaults.
- * Font keys go through the shared font-role helper, which reads LCAL's old `"plugin"`
- * choice (and anything unknown) as `"default"`; both meant "follow the theme".
- * Tag colours are hue names or grey: a saved hex colour (the old Google palette or the free
- * colour picker) reads as grey when near-neutral, else as its `nearestHue`, and one no hue can
- * stand for is dropped, so the tag takes an automatic hue. Nested maps are fresh copies, so
- * editing them never reaches `DEFAULT_SETTINGS`. Only keys `DEFAULT_SETTINGS` has are kept:
- * an old version's leftovers (`viewConfigs`, the single `font`/`fontCustom`) leave
- * `data.json` at the next save.
+ * Reads data an older version saved, too. The font-role helper takes the old `"plugin"` choice
+ * as `"default"`; both meant "follow the theme". A tag colour no hue can stand for is dropped, so
+ * the tag takes an automatic hue (see `tagHueFromSaved`). Nested maps are fresh copies, so editing
+ * them never reaches `DEFAULT_SETTINGS`. Only keys `DEFAULT_SETTINGS` has are kept, so an old
+ * version's leftovers leave `data.json` at the next save.
  */
 export function settingsFromSaved(saved: unknown): PluginSettings {
 	const all = (typeof saved === "object" && saved !== null ? saved : {}) as Record<string, unknown>;
@@ -27,16 +23,12 @@ export function settingsFromSaved(saved: unknown): PluginSettings {
 	};
 }
 
-/** The plugin's saved-data store: `Plugin.loadData`/`saveData`. */
 export interface SavedDataStore {
 	loadData(): Promise<unknown>;
 	saveData(data: unknown): Promise<void>;
 }
 
-/**
- * Loads the settings and, when a saved tag colour was not yet a hue name, writes the
- * migrated settings back, so the hex-to-hue migration runs once.
- */
+/** Writes the settings back when a saved tag colour was not yet a hue name, so the hex-to-hue migration runs once. */
 export async function loadSettingsFrom(store: SavedDataStore): Promise<PluginSettings> {
 	const saved = await store.loadData();
 	const settings = settingsFromSaved(saved);

@@ -39,7 +39,6 @@ export class FrontmatterScanner implements DataSource {
 				// read is stale even when the file's mtime has not moved since (a scan that ran
 				// between the write and the re-parse cached the old frontmatter under the new mtime).
 				this.cache.delete(file.path);
-				// Skip files that have never been (and aren't now) calendar notes.
 				if (relevant) this.notifySubscribers();
 			}),
 		);
@@ -63,7 +62,6 @@ export class FrontmatterScanner implements DataSource {
 		return hasGateTag(cache?.frontmatter?.tags, (cache?.tags ?? []).map((t) => t.tag));
 	}
 
-	/** A file left its path: forget it, and tell subscribers only if it was a calendar note. */
 	private drop(path: string): void {
 		const wasCalendarNote = this.hasCalendarEntry(path);
 		if (this.cache.delete(path)) this.sortedItems = null;
@@ -88,10 +86,9 @@ export class FrontmatterScanner implements DataSource {
 
 			const items = this.processFile(file, mapping);
 			this.cache.set(file.path, { mtime, items });
-			this.sortedItems = null; // invalidate sort cache on any data change
+			this.sortedItems = null;
 		}
 
-		// Return cached sorted result when nothing changed and the span matches.
 		const span = `${first}|${last}`;
 		if (this.sortedItems !== null && span === this.sortedSpan) {
 			return this.sortedItems;

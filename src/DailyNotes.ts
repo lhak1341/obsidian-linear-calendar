@@ -41,7 +41,6 @@ export class DailyNotes {
 		return (this.app as unknown as AppInternal).plugins.plugins["obsidian-calendar-notes"]?.api ?? null;
 	}
 
-	/** Whether to offer creating a note at all. */
 	canCreate(): boolean {
 		return this.api() !== null;
 	}
@@ -50,17 +49,14 @@ export class DailyNotes {
 		return this.api()?.getDailyNote(formatISODate(day)) ?? undefined;
 	}
 
-	/** The day's note, created with its template and rollover. Null if it was not, and the user knows why. */
+	/** Null: not created, and the user has already been told why. Throws while `canCreate` is false. */
 	async create(day: CalendarDay): Promise<TFile | null> {
 		const api = this.api();
 		if (!api) throw new Error("obsidian-calendar-notes is not running");
 		return api.getOrCreateDailyNote(formatISODate(day));
 	}
 
-	/**
-	 * Calls `cb` (debounced, no arguments) after daily notes may have changed. Repaint by calling
-	 * `get` again. Returns the unsubscribe.
-	 */
+	/** Calls `cb` (debounced) after daily notes may have changed. Returns the unsubscribe. */
 	onChange(cb: () => void): () => void {
 		this.subscribers.add(cb);
 		return () => { this.subscribers.delete(cb); };

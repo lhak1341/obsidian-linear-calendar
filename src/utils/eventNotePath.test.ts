@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { datePrefix, fileBaseName, freePath, isEventNotePath, hasDatePrefix, stripDatePrefix, eventNoteConfig } from "./eventNotePath";
+import { datePrefix, fileBaseName, freePath, isEventNotePath, newNotePath, hasDatePrefix, stripDatePrefix, eventNoteConfig } from "./eventNotePath";
 import { day } from "../../test/day";
 
 const cfg = { folder: "Events", format: "YYYY-MM-DD" };
@@ -78,4 +78,13 @@ describe("freePath", () => {
 		const taken = new Set(["Events/Talk.md", "Events/Talk 1.md"]);
 		expect(freePath("Events/Talk", "md", (p) => taken.has(p), "Events/Talk 1.md")).toBe("Events/Talk 1.md");
 	});
+});
+
+describe("newNotePath", () => {
+	it("names the note in the event folder, past a name that is taken", () => {
+		const taken = new Set(["Events/2026-03-01 Talk.md"]);
+		expect(newNotePath(d, "Talk", cfg, (p) => taken.has(p))).toBe("Events/2026-03-01 Talk 1.md");
+	});
+	it("puts it in the vault root when no folder is set", () =>
+		expect(newNotePath(d, "Talk", { ...cfg, folder: "" }, () => false)).toBe("2026-03-01 Talk.md"));
 });

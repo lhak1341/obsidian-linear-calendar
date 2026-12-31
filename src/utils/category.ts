@@ -12,17 +12,15 @@ export function categoryOf(item: Pick<CalendarItem, "tags">): string {
 	return item.tags?.[0] ?? UNCATEGORIZED;
 }
 
-/** Display name for a category key: "Other" for UNCATEGORIZED, else the tag without its `linear-calendar/` prefix. */
 export function categoryLabel(category: string): string {
 	return category === UNCATEGORIZED ? "Other" : formatTagLabel(category);
 }
 
-/** Items whose category is not in `hidden`. */
 export function visibleItems(items: CalendarItem[], hidden: Set<string>): CalendarItem[] {
 	return items.filter((item) => !hidden.has(categoryOf(item)));
 }
 
-/** Item count per category, keyed in first-appearance order (which is the chip order). */
+/** Keyed in first-appearance order, which is the chip order. */
 export function countByCategory(items: CalendarItem[]): Map<string, number> {
 	const counts = new Map<string, number>();
 	for (const item of items) {
@@ -32,7 +30,7 @@ export function countByCategory(items: CalendarItem[]): Map<string, number> {
 	return counts;
 }
 
-/** Flip `category` in `hidden` in place: hide it if shown, show it if hidden. */
+/** Changes `hidden` in place. */
 export function toggleCategory(hidden: Set<string>, category: string): void {
 	if (!hidden.delete(category)) hidden.add(category);
 }

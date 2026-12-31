@@ -11,7 +11,7 @@ declare const brand: unique symbol;
  * 1970-01-01 is 0, so test for a missing day with `=== null` or `=== undefined`, never by truthiness.
  *
  * This module owns every conversion to and from one (a lint rule bans `new Date` elsewhere in
- * `src/`). Months are 0-based throughout, like `Date`'s.
+ * `src/`, tests aside). Months are 0-based throughout, like `Date`'s.
  */
 export type CalendarDay = number & { readonly [brand]: "CalendarDay" };
 
@@ -70,11 +70,7 @@ export function monthsBetween(a: CalendarDay, b: CalendarDay): number {
 	return (to.year - from.year) * 12 + (to.month - from.month);
 }
 
-/**
- * Adds N calendar months to a day, preserving day-of-month; clamps to the
- * target month's last day when the original day doesn't exist there (e.g.
- * Jan 31 + 1 month → Feb 28/29, not March 3).
- */
+/** Keeps the day of the month, clamped to the target month's last day: Jan 31 + 1 month → Feb 28/29, not March 3. */
 export function addMonthsClamped(day: CalendarDay, months: number): CalendarDay {
 	const { year, month, dayOfMonth } = dayParts(day);
 	const target = dayParts(calendarDay(year, month + months, 1));
@@ -82,15 +78,13 @@ export function addMonthsClamped(day: CalendarDay, months: number): CalendarDay 
 }
 
 /**
- * Carries `target` forward by whatever interval separates it from `anchor`,
- * re-anchored at `newAnchor`. When `target` sits on the same day-of-month as
- * `anchor` (a whole-month interval), the carry is calendar months, clamped —
- * so month-length differences don't drift the day-of-month. Otherwise the
- * carry is a whole day count.
+ * `newAnchor` plus the interval from `anchor` to `target`. When both fall on the same day
+ * of different months, the interval counts as calendar months, clamped, so months of different
+ * lengths don't drift the day. Otherwise it is a whole day count.
  */
 export function carryDateForward(anchor: CalendarDay, target: CalendarDay, newAnchor: CalendarDay): CalendarDay {
 	const monthDiff = monthsBetween(anchor, target);
-	if (monthDiff > 0 && dayParts(anchor).dayOfMonth === dayParts(target).dayOfMonth) {
+	if (monthDiff !== 0 && dayParts(anchor).dayOfMonth === dayParts(target).dayOfMonth) {
 		return addMonthsClamped(newAnchor, monthDiff);
 	}
 	return addDays(newAnchor, target - anchor);

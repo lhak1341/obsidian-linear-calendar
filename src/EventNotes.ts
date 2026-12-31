@@ -8,42 +8,36 @@ import type { PluginSettings } from "./types";
 import { parseDateString, formatISODate, carryDateForward, type CalendarDay } from "./utils/calendarDay";
 import { applyFields, isUnreadableDate, readEventFields, type EventFields, type Frontmatter } from "./eventFields";
 import {
-	datePrefix, eventNoteConfig, fileBaseName, freePath, hasDatePrefix, isEventNotePath, stripDatePrefix,
+	datePrefix, eventNoteConfig, freePath, hasDatePrefix, isEventNotePath, newNotePath, stripDatePrefix,
 	type EventNoteConfig,
 } from "./utils/eventNotePath";
 
-/**
- * `create`'s options. `openAfterCreate` is deliberately required and has no default:
- * only the user-initiated "new event" gesture wants the note opened, and every
- * internal caller (promote, duplicate, batch, edit) wants it suppressed. A default
- * either way silently does the wrong thing for the other half, which it did twice.
- */
+/** `openAfterCreate` is required because a default either way silently does the wrong thing for some callers. */
 export interface CreateOptions extends EventFields {
-	/** Open the new note in the workspace after creating it. */
 	openAfterCreate: boolean;
 }
 
 /**
- * Every write to an event note. Each verb resolves only once the metadata cache reflects
- * the write, so the next verb or reader on that note sees it (`promoteReminder` and the edit
- * modal read the cache). Repainting is not a caller's job: the scanner's `onChange` brings
- * every write to the calendar. Verbs never throw: a failure is logged, shown as a Notice,
- * and resolves `false`.
+ * Every write to an event note. Each verb waits for the metadata cache to reflect the write (at
+ * most `SETTLE_TIMEOUT_MS` a write), so the next verb or reader on that note sees it. Repainting
+ * is not a caller's job: the scanner's `onChange` brings every write to the calendar. Verbs never
+ * throw: a failure is logged, shown as a Notice, and resolves `false`.
  */
 export interface EventNotes {
-	/** Creates a note dated `date`. Omitted fields are left as the template (if any) set them. */
+	/** Omitted fields are left as the template (if any) set them. */
 	create(date: CalendarDay, options: CreateOptions): Promise<boolean>;
-	/** Rewrites an existing note's mapped fields in place (no rename, no move). Unlike `create`,
-	 *  an omitted field is cleared — the form always submits its full current state — except an
-	 *  end or reminder date that can't be read, which is kept (see `applyFields`). */
+	/** Never renames or moves the note. Unlike `create`, an omitted field is cleared — the form
+	 *  always submits its full current state — except a value that can't be read, which is kept
+	 *  (see `applyFields`). */
 	update(filePath: string, date: CalendarDay, fields: EventFields): Promise<boolean>;
 	/** Applies a drag: writes the new span, carries the reminder forward by the same interval
 	 *  (one that can't be read stays, and so does such an end unless the new span is several days),
 	 *  and renames the note when its filename carries the old date prefix. */
 	move(filePath: string, oldStart: CalendarDay, newStart: CalendarDay, newEnd: CalendarDay): Promise<boolean>;
-	/** Promotes a reminder ghost into a real note: duplicates the source note at `filePath` onto
-	 *  the reminder's date, carries the reminder forward by the same interval, and clears the
-	 *  source note's reminder field. Fails if the source note has no valid start/remind dates.
+	/** Promotes a reminder ghost into a real note: a new note on the reminder's date with the title,
+	 *  tag, icon and description of the one at `filePath`, whose reminder is cleared. A reminder
+	 *  after its event repeats on the new note at the same interval; an earlier or same-day one
+	 *  ends here, since repeating it would lead into the past or nowhere. Fails if the source note has no valid start/remind dates.
 	 *  A call for a note whose promotion is still running returns that promotion (a double-click
 	 *  on a ghost makes one note). */
 	promoteReminder(filePath: string): Promise<boolean>;
@@ -53,7 +47,7 @@ export interface EventNotes {
 const SETTLE_TIMEOUT_MS = 2000;
 
 export class ObsidianEventNotes implements EventNotes {
-	/** Running promotions by source path; an entry leaves when its promotion settles. */
+	/** Running promotions by source path. */
 	private promotions = new Map<string, Promise<boolean>>();
 
 	constructor(
@@ -77,9 +71,7 @@ export class ObsidianEventNotes implements EventNotes {
 				}
 			}
 
-			const baseName = fileBaseName(date, options.title, cfg);
-			const base = folder ? `${folder}/${baseName}` : baseName;
-			const path = freePath(base, "md", (p) => !!this.app.vault.getAbstractFileByPath(p));
+			const path = newNotePath(date, options.title, cfg, (p) => !!this.app.vault.getAbstractFileByPath(p));
 
 			const templater = (this.app as AppWithPlugins).plugins?.getPlugin("templater-obsidian");
 			const templateSetting = settings.newEventTemplate;
@@ -167,16 +159,13 @@ export class ObsidianEventNotes implements EventNotes {
 				throw new Error("source note has no valid start/remind date");
 			}
 
-			// Notes created by this plugin are named "{oldDateFormat} {title}" — strip that
-			// date prefix before reusing the basename as a title, so promoting doesn't stack
-			// two date prefixes into the new filename.
+			// `create` adds the new date's prefix, so keeping the old one would stack two.
 			const strippedBasename = stripDatePrefix(sourceFile.basename, oldDateStart, eventNoteConfig(settings));
 
 			const title = read.title ?? strippedBasename;
 
-			// Carry the reminder forward by the same interval, re-anchored at the new note's
-			// date (oldRemindOn) — see carryDateForward for the day-of-month-vs-day-count rule.
-			const newRemindOn = carryDateForward(oldDateStart, oldRemindOn, oldRemindOn);
+			// The new anchor is the new note's date, which is the old reminder's.
+			const newRemindOn = oldRemindOn > oldDateStart ? carryDateForward(oldDateStart, oldRemindOn, oldRemindOn) : undefined;
 
 			const created = await this.create(oldRemindOn, {
 				title,
@@ -210,11 +199,10 @@ export class ObsidianEventNotes implements EventNotes {
 	}
 
 	/**
-	 * Runs `mutate` through processFrontMatter, then waits for the metadata cache to catch up.
 	 * processFrontMatter's promise resolves once the write lands on disk, but metadataCache
-	 * re-parses the frontmatter asynchronously after that — a scan run right after the await
-	 * can still see the stale frontmatter and re-cache it as current. Resolves once the cached
-	 * frontmatter equals what was written, or after SETTLE_TIMEOUT_MS regardless.
+	 * re-parses the frontmatter asynchronously after that, so a read right after the await can
+	 * still see the stale frontmatter. Resolves once the cached frontmatter equals what was
+	 * written, or after SETTLE_TIMEOUT_MS regardless.
 	 */
 	private async write(file: TFile, mutate: (fm: Frontmatter) => void): Promise<void> {
 		let written: Frontmatter = {};
@@ -240,9 +228,8 @@ export class ObsidianEventNotes implements EventNotes {
 	}
 
 	/**
-	 * Keep a note created by "Create event" named for its start date after a drag. Only touches
-	 * notes in the event folder whose filename already starts with the old date prefix — that
-	 * dual match distinguishes a note created by that flow from one that merely sits there.
+	 * Only touches notes in the event folder whose filename already starts with the old date
+	 * prefix — that dual match distinguishes a note this plugin named from one that merely sits there.
 	 */
 	private async renameForNewDate(file: TFile, cfg: EventNoteConfig, oldStart: CalendarDay, newStart: CalendarDay): Promise<void> {
 		if (!file.parent || !isEventNotePath(file.path, cfg)) return;

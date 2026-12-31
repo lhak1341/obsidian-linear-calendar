@@ -86,8 +86,8 @@
   `create`/`update`/`move`/`promoteReminder`. `create()` takes `CreateOptions` (=
   `EventFields` + a **required** `openAfterCreate`); `update()` takes plain `EventFields`
   and never opens anything. `create` merges (omitted field untouched, a template may have
-  set it); `update` replaces (omitted field cleared, an unreadable date aside). Every verb resolves only after the
-  metadata cache reflects the write, never throws, and resolves `false` after a log + Notice.
+  set it); `update` replaces (omitted field cleared, a value that can't be read aside). Every verb resolves only after the
+  metadata cache reflects the write or 2s pass, never throws, and resolves `false` after a log + Notice.
   Omitting `openAfterCreate` is a type error, so nothing to remember — the default-`true`
   that silently auto-opened notes for internal callers (bit twice: e915cfc, f6e9234) no
   longer exists.

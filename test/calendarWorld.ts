@@ -41,7 +41,7 @@ export function setup(items: CalendarItem[], dailyNotes: Record<string, string> 
 		return path ? Object.assign(new TFile(), { path }) : undefined;
 	};
 	const deps: CalendarDeps = {
-		app: { workspace: { openLinkText } } as unknown as App,
+		app: { workspace: { openLinkText }, vault: { getAbstractFileByPath: () => null } } as unknown as App,
 		source: {
 			items: (first, last) => vault.items.filter((i) => i.dateEnd >= first && i.dateStart <= last),
 			onChange: itemChanges.onChange,

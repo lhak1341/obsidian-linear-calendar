@@ -46,7 +46,7 @@ export function ageOn(item: CalendarItem): number | undefined {
 /** Tag of the notes whose recurrences show their age ("Turns N"). */
 const BIRTHDAY_TAG = "linear-calendar/birthday";
 
-/** What a bar's tooltip says about an item, as text; `Tooltip` only paints it. */
+/** What the tooltip and the details panel say about an item, as text; they only paint it. */
 export interface ItemDescription {
 	title: string;
 	/** The item's own span (whatever a view shows of it), one date or `start → end`. */

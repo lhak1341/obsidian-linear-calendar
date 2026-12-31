@@ -5,8 +5,6 @@ import { readEventFields, readUnreadableValues } from "./eventFields";
 import { buildEventFields, emptyFormState, formStateFromFields, type EventFormState } from "./eventForm";
 import type { CalendarDay } from "./utils/calendarDay";
 
-/** Between a note and the form, for both of its surfaces: `CreateEventModal` and the phone's `CaptureBar`. */
-
 /** A blank form dated `day`, filled from the note at `editFilePath` when there is one. */
 export function openFormState(app: App, settings: PluginSettings, day: CalendarDay, editFilePath?: string): EventFormState {
 	const blank = emptyFormState(day);
@@ -25,7 +23,7 @@ export function isTitleFixed(settings: PluginSettings, editFilePath?: string): b
 	return !!editFilePath && settings.defaultMapping.titleProp === "__filename__";
 }
 
-/** Writes the form to the note at `editFilePath`, or to a new one. False, writing nothing, when the form can't be submitted; a Notice says why. */
+/** Writes the form to the note at `editFilePath`, or to a new one. False, writing nothing, when the form can't be submitted; a Notice says why, except for a missing date. */
 export function submitForm(form: EventFormState, eventNotes: EventNotes, settings: PluginSettings, editFilePath?: string): boolean {
 	const built = buildEventFields(form, { remindProp: settings.defaultMapping.remindProp });
 	if (!built.ok) {

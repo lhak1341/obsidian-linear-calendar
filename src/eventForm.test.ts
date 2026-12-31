@@ -130,7 +130,6 @@ describe("saving an edited note", () => {
 		descriptionProp: "description",
 		remindProp: "remindOn",
 	};
-	/** Dates the plugin can't read. */
 	const unreadable = { title: "Trip", dateStart: "2026-03-01", dateEnd: "March 5, 2026", remindOn: "next spring" };
 
 	function opened(fm: Frontmatter): EventFormState {

@@ -63,7 +63,6 @@ describe("settingsFromSaved", () => {
 	});
 });
 
-/** A plugin's saved-data store whose save is a spy. */
 function store(saved: unknown) {
 	return { loadData: vi.fn(async () => saved), saveData: vi.fn(async (_data: unknown) => {}) };
 }

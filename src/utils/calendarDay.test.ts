@@ -59,7 +59,7 @@ describe("addDays", () => {
 	});
 });
 
-/** Runs its body in each time zone: behind UTC with daylight saving, far ahead of it, and one whose clocks change at midnight. */
+/** Behind UTC with daylight saving, far ahead of it, and one whose clocks change at midnight. */
 describe.each(["America/New_York", "Asia/Ho_Chi_Minh", "America/Santiago"])("the device's clock in %s", (zone) => {
 	beforeEach(() => {
 		vi.stubEnv("TZ", zone);
@@ -203,19 +203,22 @@ describe("addMonthsClamped", () => {
 
 describe("carryDateForward", () => {
 	it("same day-of-month, whole months apart: carries as calendar months from newAnchor", () => {
-		// anchor Aug 21, target Dec 21 (4 months, same day-of-month) → newAnchor Sep 21 + 4mo = Jan 21
 		const result = carryDateForward(day("2026-08-21"), day("2026-12-21"), day("2026-09-21"));
 		expect(result).toBe(day("2027-01-21"));
 	});
 
 	it("preserves day-of-month across month-length changes", () => {
-		// anchor Jan 31, target Mar 31 (2mo) → newAnchor Feb 28 (clamped) + 2mo = Apr 28 (clamped again)
 		const result = carryDateForward(day("2026-01-31"), day("2026-03-31"), day("2026-02-28"));
 		expect(result).toBe(day("2026-04-28"));
 	});
 
+	it("carries a target whole months before its anchor as calendar months too, clamped", () => {
+		const carry = (newAnchor: string) => formatISODate(carryDateForward(day("2026-03-21"), day("2026-02-21"), day(newAnchor)));
+		expect(carry("2026-04-21")).toBe("2026-03-21");
+		expect(carry("2026-03-31")).toBe("2026-02-28");
+	});
+
 	it("different day-of-month: carries as whole day count", () => {
-		// anchor Aug 21, target Aug 26 (5 days) → newAnchor Sep 1 + 5 days = Sep 6
 		const result = carryDateForward(day("2026-08-21"), day("2026-08-26"), day("2026-09-01"));
 		expect(result).toBe(day("2026-09-06"));
 	});
@@ -226,7 +229,6 @@ describe("carryDateForward", () => {
 	});
 
 	it("carries a longer day count", () => {
-		// anchor Mar 1, target Mar 15 (14 days) → newAnchor Mar 2 + 14 days
 		const result = carryDateForward(day("2026-03-01"), day("2026-03-15"), day("2026-03-02"));
 		expect(result).toBe(day("2026-03-16"));
 	});

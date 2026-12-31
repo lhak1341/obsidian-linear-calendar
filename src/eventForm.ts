@@ -26,7 +26,6 @@ export type BuiltEventFields =
 	/** `error` is a message to show; absent when the form is simply not submittable yet (no date). */
 	| { ok: false; error?: string };
 
-/** A blank form dated `date`. */
 export function emptyFormState(date: CalendarDay): EventFormState {
 	return {
 		title: "",
@@ -69,10 +68,7 @@ function remindDate(state: EventFormState, eventDate: CalendarDay): CalendarDay 
 	return amount === undefined ? undefined : addToDate(eventDate, amount, state.remindUnit);
 }
 
-/**
- * Form → note fields. `remindProp` is the mapping's reminder property; when it is empty
- * the reminder is dropped whatever the form says.
- */
+/** An empty `remindProp` (the mapping's reminder property) drops the reminder whatever the form says. */
 export function buildEventFields(state: EventFormState, { remindProp }: { remindProp: string }): BuiltEventFields {
 	const date = parseInput(state.dateStr);
 	if (date === undefined) return { ok: false };
@@ -120,7 +116,6 @@ export function moveEnd(state: EventFormState, end: CalendarDay): EventFormState
 	return { ...state, dateEndStr: isOneDay ? "" : formatISODate(end) };
 }
 
-/** A reminder offered as one tap or click, in both forms. */
 export interface RemindShortcut {
 	label: string;
 	amount: string;
@@ -134,12 +129,10 @@ export const REMIND_SHORTCUTS: readonly RemindShortcut[] = [
 	{ label: "1 year later", amount: "1", unit: "years" },
 ];
 
-/** The form with the reminder switched on and set to `shortcut`. */
 export function takeRemindShortcut(state: EventFormState, { amount, unit }: RemindShortcut): EventFormState {
 	return { ...state, remindEnabled: true, remindMode: "relative", remindAmount: amount, remindUnit: unit };
 }
 
-/** The shortcut the form's reminder is set to, if any. */
 export function remindShortcutOf(state: EventFormState): RemindShortcut | undefined {
 	if (!state.remindEnabled || state.remindMode !== "relative") return undefined;
 	return REMIND_SHORTCUTS.find(({ amount, unit }) => amount === state.remindAmount && unit === state.remindUnit);
@@ -161,7 +154,8 @@ export function unreadableMessage(state: EventFormState, field: keyof Unreadable
 }
 
 /**
- * Note fields → form, laid over `base` (what the form shows for anything the note lacks).
+ * `base` is what the form shows for a date, icon, description or reminder the note lacks; a
+ * missing title or tag is blank and a missing anniversary is off, whatever `base` holds.
  * A stored reminder is always shown as an exact date, left empty when it is `unreadable`.
  */
 export function formStateFromFields(
