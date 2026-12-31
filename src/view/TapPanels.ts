@@ -11,7 +11,7 @@ import { drawItemIcon } from "./itemIcon";
 
 /** A panel over the calendar. Obsidian's Modal, so the back gesture and a tap outside close it. */
 export class Panel extends Modal {
-	constructor(app: App, private title: string, private draw: (panel: Panel) => void) {
+	constructor(app: App, private title: string, private draw: (panel: Panel) => void, private afterClose?: () => void) {
 		super(app);
 	}
 
@@ -25,9 +25,9 @@ export class Panel extends Modal {
 
 	onClose(): void {
 		this.contentEl.empty();
+		this.afterClose?.();
 	}
 
-	/** Closes the panel, then runs `run`. */
 	addAction(icon: string, label: string, run: () => void): void {
 		const button = this.contentEl.createEl("button", { cls: "lc-panel-action" });
 		setIcon(button.createSpan({ cls: "lc-panel-action-icon" }), icon);
@@ -39,14 +39,12 @@ export class Panel extends Modal {
 	}
 }
 
-/** What the panels read from the calendar that opens them. */
 export interface TapPanelSource {
 	hiddenCategories: Set<string>;
 	/** The hue the calendar draws the item in: automatic hues depend on everything it covers. */
 	hueOf: (item: CalendarItem) => TagHue;
 }
 
-/** What a tap opens on a touch device: an item's details panel, or a day's day panel. */
 export class TapPanels {
 	private interactions: CalendarInteractions;
 
@@ -55,10 +53,11 @@ export class TapPanels {
 	}
 
 	/**
-	 * Shows the item. Opening its note, editing it and promoting a reminder each take a second tap.
-	 * `hue` is for a caller that draws days the calendar does not cover.
+	 * Opening the note, editing it and promoting a reminder each take a second tap.
+	 * `hue` is for a caller that draws days the calendar does not cover, `beforeNote` for one that
+	 * would cover the opened note.
 	 */
-	openItem(item: CalendarItem, hue = this.source.hueOf(item)): void {
+	openItem(item: CalendarItem, hue = this.source.hueOf(item), beforeNote?: () => void): void {
 		const { title, dates, tagLabels, ageLabel, description } = describeItem(item);
 		new Panel(this.deps.app, title, (panel) => {
 			const meta = panel.contentEl.createDiv({ cls: "lc-panel-meta" });
@@ -67,19 +66,23 @@ export class TapPanels {
 			if (description) panel.contentEl.createDiv({ cls: "lc-panel-description", text: description });
 
 			const { filePath } = item;
+			const openNote = (): void => {
+				beforeNote?.();
+				this.openNote(filePath);
+			};
 			if (item.kind === "reminder") {
 				panel.addAction("file-plus", "Create note from reminder", () => void this.interactions.onReminderClick(item));
-				panel.addAction("file-text", "Open source note", () => this.openNote(filePath));
+				panel.addAction("file-text", "Open source note", openNote);
 				return;
 			}
-			panel.addAction("file-text", "Open note", () => this.openNote(filePath));
+			panel.addAction("file-text", "Open note", openNote);
 			if (this.interactions.canEditNote(filePath)) {
 				panel.addAction("pencil", "Edit", () => this.interactions.onEditNote(filePath));
 			}
 		}).open();
 	}
 
-	/** Shows the day's items, read from the data source: a bar layout drops those past the lane cap. */
+	/** Reads the data source: a bar layout drops the items past the lane cap. */
 	openDay(day: CalendarDay): void {
 		const { app, dailyNotes, source } = this.deps;
 		new Panel(app, `${formatDayLabel(day)} ${yearOf(day)}`, (panel) => {
@@ -107,7 +110,6 @@ export class TapPanels {
 		void this.deps.app.workspace.openLinkText(path, "", false);
 	}
 
-	/** The item's icon on its hue. */
 	private drawSwatch(parent: HTMLElement, item: CalendarItem, hue: TagHue): void {
 		const swatch = parent.createSpan({ cls: "lc-panel-swatch" });
 		swatch.style.setProperty("--lc-hue", hueColour(hue));

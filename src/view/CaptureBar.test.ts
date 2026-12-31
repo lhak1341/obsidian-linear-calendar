@@ -7,11 +7,9 @@ import { day } from "../../test/day";
 import { openEventForm } from "../openEventForm";
 import type { CalendarItem } from "../types";
 
-/** The capture bar as a thumb fills it. Everything is found by its accessible name. */
-
 interface Note { path: string; frontmatter: Record<string, unknown> }
 
-/** `usedTags` are what the vault's other notes carry, in any year. */
+/** `usedTags`: one other note in the vault for each. */
 function openBar({ note, items = [], usedTags = [], titleProp = "title" }: { note?: Note; items?: CalendarItem[]; usedTags?: string[]; titleProp?: string } = {}) {
 	const { deps, settings, eventNotes } = setup(items);
 	const file = note && Object.assign(new TFile(), { path: note.path, basename: note.path.replace(/^.*\/|\.md$/g, "") });
@@ -236,7 +234,9 @@ describe("creating a note in the capture bar", () => {
 });
 
 describe("tapping outside the capture bar", () => {
-	it("closes an open picker first, then a new event with no title", () => {
+	const plain: Note = { path: "Events/Trip.md", frontmatter: { title: "Trip", datestart: "2026-03-05" } };
+
+	it("closes an open picker first, then a new event with nothing entered", () => {
 		const { create } = openBar();
 		openPicker("Date");
 		tapOutside();
@@ -246,19 +246,45 @@ describe("tapping outside the capture bar", () => {
 		expect(create).not.toHaveBeenCalled();
 	});
 
-	it("keeps a titled or an edited event, which × drops unsaved", () => {
+	it.each<[string, () => void]>([
+		["a title", () => type("Title", "Trip")],
+		["a description", () => { openPicker("Description"); type("Description", "Bring the tickets"); tapOutside(); }],
+		["a category", () => { openPicker("Category"); press("work"); }],
+		["another date", () => { openPicker("Date"); press("Thu 5 Mar"); tapOutside(); }],
+	])("keeps a new event with only %s, which × drops unsaved", (_, enter) => {
 		const { create } = openBar();
-		type("Title", "Trip");
-		tapOutside();
-		expect(field("Title").value).toBe("Trip");
-		press("Close");
-		expect(isOpen()).toBe(false);
-		expect(create).not.toHaveBeenCalled();
-
-		const { update } = openBar({ note: { path: "Events/Trip.md", frontmatter: { datestart: "2026-03-05" } } });
+		enter();
 		tapOutside();
 		expect(isOpen()).toBe(true);
 		press("Close");
+		expect(isOpen()).toBe(false);
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it("closes a new event whose only choice was taken back", () => {
+		openBar();
+		for (let i = 0; i < 2; i++) { openPicker("Category"); press("work"); }
+		tapOutside();
+		expect(isOpen()).toBe(false);
+	});
+
+	it("closes an unchanged edit, writing nothing", () => {
+		const { update } = openBar({ note: plain });
+		tapOutside();
+		expect(isOpen()).toBe(false);
+		expect(update).not.toHaveBeenCalled();
+	});
+
+	it("keeps a changed edit, also one that can't be saved yet", () => {
+		const { update } = openBar({ note: plain });
+		type("Title", "Long trip");
+		tapOutside();
+		expect(isOpen()).toBe(true);
+		press("Close");
+		openBar({ note: { ...plain, frontmatter: { ...plain.frontmatter, dateend: "2026-03-02" } } });
+		type("Title", "Long trip");
+		tapOutside();
+		expect(isOpen()).toBe(true);
 		expect(update).not.toHaveBeenCalled();
 	});
 });

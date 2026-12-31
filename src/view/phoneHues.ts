@@ -5,8 +5,7 @@ import { buildTagColorMap } from "../utils/colorUtils";
 import { dayListAround, resolveRange } from "../utils/viewRange";
 
 /**
- * The phone's hues: for the categories of the day list's normal run, then for those only `items`
- * have, in their order. Everything the phone draws takes them from here, so a category of that run
+ * Everything the phone draws takes its hues from here, so a category of the day list's normal run
  * looks the same everywhere; one outside it with no chosen hue may differ from view to view.
  */
 export function phoneHues(source: DataSource, settings: PluginSettings, items: readonly Pick<CalendarItem, "tags">[] = []): Map<string, TagHue> {

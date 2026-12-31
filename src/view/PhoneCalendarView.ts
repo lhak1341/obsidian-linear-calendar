@@ -11,15 +11,16 @@ import { Panel } from "./TapPanels";
 import { openYearOverview } from "./YearOverview";
 
 /**
- * The calendar view on a phone: a top row (Today, Create event, the category filter) over a
- * `DayList` with an `EdgeStrip` beside it. A month's name opens the full-screen year. `main.ts` registers it in `LinearCalendarView`'s place, under the same view type, so it
- * keeps that view's saved year and row height although it uses neither.
+ * `main.ts` registers it in `LinearCalendarView`'s place, under the same view type, so it keeps that
+ * view's saved year and row height although it uses neither.
  */
 export class PhoneCalendarView extends ItemView {
 	private saved: ViewState = { year: yearOf(today()), hiddenCategories: [], rowHeight: 0 };
 	/** Refilled in place by setState: DayList holds this same set. */
 	private readonly hiddenCategories = new Set<string>();
 	private list: DayList | null = null;
+	/** Null while the full-screen year is closed. */
+	private redrawYear: (() => void) | null = null;
 	private filterBtn!: HTMLElement;
 
 	constructor(leaf: WorkspaceLeaf, private deps: CalendarDeps) {
@@ -53,16 +54,20 @@ export class PhoneCalendarView extends ItemView {
 		const list: DayList = new DayList(this.deps, {
 			container,
 			hiddenCategories: this.hiddenCategories,
-			onMonthTap: (top) => openYearOverview(this.deps.app, top, {
-				slice: (first, last) => list.slice(first, last),
-				iconMap: () => this.deps.getSettings().iconMap,
-				onGoTo: (day) => list.goToDay(day),
-				onItemTap: (item, hue) => list.openItem(item, hue),
-			}),
+			onMonthTap: (top) => {
+				this.redrawYear = openYearOverview(this.deps.app, top, {
+					slice: (first, last) => list.slice(first, last),
+					iconMap: () => this.deps.getSettings().iconMap,
+					onGoTo: (day) => list.goToDay(day),
+					onItemTap: (item, hue, closeYear) => list.openItem(item, hue, closeYear),
+					afterClose: () => { this.redrawYear = null; },
+				});
+			},
 			afterRender: () => {
 				applyFontRoles(contentEl, this.deps.getSettings());
 				this.markFilter();
 				strip.invalidate();
+				this.redrawYear?.();
 			},
 			onMove: (inView) => strip.follow(inView),
 		});

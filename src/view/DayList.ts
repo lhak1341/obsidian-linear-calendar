@@ -11,7 +11,6 @@ import { drawItemIcon } from "./itemIcon";
 import { phoneHues } from "./phoneHues";
 import { TapPanels } from "./TapPanels";
 
-/** One entry of the filter list. */
 export interface CategoryState {
 	category: string;
 	label: string;
@@ -26,13 +25,11 @@ export interface CalendarSlice {
 	hueOf: (item: CalendarItem) => TagHue;
 }
 
-/** The first and last day with a line on screen. */
 export interface DaysInView {
 	first: CalendarDay;
 	last: CalendarDay;
 }
 
-/** `DayList.slice`, as the edge strip and the full-screen year take it. */
 export type SliceDays = (first: CalendarDay, last: CalendarDay) => CalendarSlice;
 
 export interface DayListHost {
@@ -40,7 +37,7 @@ export interface DayListHost {
 	container: HTMLElement;
 	/** The host's set, so it can persist it; `toggle` changes it in place. */
 	hiddenCategories: Set<string>;
-	/** A tap on a month's name, which stays pinned over its days: the top line's day, or the month's first when that is in another. */
+	/** The top line's day, or the tapped month's first when that is in another month. */
 	onMonthTap: (day: CalendarDay) => void;
 	/** Runs after every render, before the list is scrolled back into place. */
 	afterRender?: () => void;
@@ -58,11 +55,6 @@ interface Anchor {
 const ROLLOVER_CHECK_MS = 60_000;
 
 /**
- * The phone calendar: one line per day, from the first of last month to the end of next year, drawn
- * at once. Going to a day outside that run draws the day's whole calendar year instead, until
- * `goToToday` or a day only the normal run has. An item is named on its first day; one longer than a day also runs down the left as a
- * stripe and is named again on today and at each month start. Taps open `TapPanels`.
- *
  * Like `CalendarRenderer` it keeps itself fresh and its host never subscribes. Lines are as tall as
  * their items, so every change redraws the whole list, holding the line at the top in place.
  */
@@ -171,7 +163,6 @@ export class DayList {
 		this.host.afterRender?.();
 	}
 
-	/** Puts today at the top of the normal run, redrawing first when the date or the run has moved on. */
 	goToToday(): void {
 		if (today() !== this.renderedDay || this.yearShown !== null) {
 			this.yearShown = null;
@@ -193,10 +184,7 @@ export class DayList {
 		this.moved();
 	}
 
-	/**
-	 * What to draw for `first`..`last`, in or out of the run. A category keeps the hue it has in the
-	 * normal run, so it looks the same in the list, the full-screen year and any other year's list.
-	 */
+	/** `first`..`last` may lie outside the run. */
 	slice(first: CalendarDay, last: CalendarDay): CalendarSlice {
 		const items = this.deps.source.items(first, last);
 		const hues = this.huesWith(items);
@@ -206,9 +194,9 @@ export class DayList {
 		};
 	}
 
-	/** Opens the item's details panel, also for an item outside the run. */
-	openItem(item: CalendarItem, hue: TagHue): void {
-		this.panels.openItem(item, hue);
+	/** The item may lie outside the run, so its hue comes along. */
+	openItem(item: CalendarItem, hue: TagHue, beforeNote: () => void): void {
+		this.panels.openItem(item, hue, beforeNote);
 	}
 
 	/** The host calls it when its size changes, which includes first being shown. */
@@ -217,7 +205,7 @@ export class DayList {
 		else this.moved();
 	}
 
-	/** Every category in the run, in first-appearance order, hidden ones included. */
+	/** Hidden ones included. */
 	categories(): CategoryState[] {
 		return [...countByCategory(this.items)].map(([category, count]) => ({
 			category,
@@ -261,7 +249,6 @@ export class DayList {
 		return lineEl;
 	}
 
-	/** Names `item` on `day`: filled on its first day, plain where it is only carried on. */
 	private drawItem(parent: HTMLElement, item: CalendarItem, day: CalendarDay): void {
 		const starts = item.dateStart === day;
 		const itemEl = parent.createEl("button", { cls: starts ? "lc-list-item" : "lc-list-item lc-list-ongoing" });

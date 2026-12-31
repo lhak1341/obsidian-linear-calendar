@@ -5,16 +5,10 @@ import type { DaysInView, SliceDays } from "./DayList";
 
 export interface EdgeStripHost {
 	slice: SliceDays;
-	/** A tap or a drag has reached `day`. */
 	onTravel: (day: CalendarDay) => void;
 }
 
-/**
- * Twelve months down the phone's right edge (`edgeStripWindow`): each month's number, items longer
- * than a day as coloured marks, and a box over the days in view. A tap or a drag travels, with the
- * day named beside the finger. Everything sits at a percentage of the strip's height, so a resize
- * needs no redraw.
- */
+/** Everything sits at a percentage of the strip's height, so a resize needs no redraw. */
 export class EdgeStrip {
 	/** Takes the touches: wider than what it shows. */
 	private el: HTMLElement;
@@ -55,12 +49,12 @@ export class EdgeStrip {
 		this.el.addEventListener("contextmenu", (evt) => evt.preventDefault());
 	}
 
-	/** Items, hues or the filter changed: the next `follow` redraws. */
+	/** The next `follow` redraws. */
 	invalidate(): void {
 		this.stale = true;
 	}
 
-	/** Shows where the list is; null while the list has no size. */
+	/** Null while the list has no size. */
 	follow(inView: DaysInView | null): void {
 		this.inView = inView;
 		let { window } = this;
@@ -103,7 +97,6 @@ export class EdgeStrip {
 		this.boxEl = this.monthsEl.createDiv({ cls: "lc-strip-view" });
 	}
 
-	/** The box covers the days in view that the strip has; it is hidden when it has none. */
 	private placeBox(boxEl: HTMLElement, window: DayWindow): void {
 		const first = Math.max(this.inView?.first ?? Infinity, window.start);
 		const last = Math.min(this.inView?.last ?? -Infinity, windowEnd(window));

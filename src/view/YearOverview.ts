@@ -10,25 +10,27 @@ import { Panel } from "./TapPanels";
 export interface YearOverviewHost {
 	slice: SliceDays;
 	iconMap: () => Record<string, string>;
-	/** "Go to day" was pressed; the year has closed by then. */
+	/** The year has closed by then. */
 	onGoTo: (day: CalendarDay) => void;
-	onItemTap: (item: CalendarItem, hue: TagHue) => void;
+	/** `closeYear` is for opening a note, which the year would cover. */
+	onItemTap: (item: CalendarItem, hue: TagHue, closeYear: () => void) => void;
+	afterClose: () => void;
 }
 
 /** Every month has room for this many bars, so a quiet year's rows are all one height. */
 const MIN_LANES = 3;
-/** The days the scale above the rows numbers. */
 const SCALE_DAYS = [1, 5, 10, 15, 20, 25, 30];
 
-/** Opens the full-screen year on `day`. */
-export function openYearOverview(app: App, day: CalendarDay, host: YearOverviewHost): void {
-	new Panel(app, "", (panel) => new YearOverview(panel, day, host)).open();
+/** Returns a redraw for when items change: the year stays on the day being read. */
+export function openYearOverview(app: App, day: CalendarDay, host: YearOverviewHost): () => void {
+	let year: YearOverview | null = null;
+	new Panel(app, "", (panel) => { year = new YearOverview(panel, day, host); }, host.afterClose).open();
+	return () => year?.drawYear();
 }
 
 /**
- * The full-screen year on a phone: twelve date-aligned rows showing its shape, over a reading panel.
- * Items longer than a day are bars, one-day items are ticks under them, and neither is named: a
- * finger on the rows picks a day, and the panel names everything on it. Only "Go to day" leaves.
+ * Nothing on the rows is named, on purpose: text that small was a distraction, so the panel under
+ * them names what is on the picked day.
  */
 class YearOverview {
 	private nameEl: HTMLElement;
@@ -37,7 +39,6 @@ class YearOverview {
 	private months: { rowEl: HTMLElement; daysEl: HTMLElement }[] = [];
 	private pickEl: HTMLElement | null = null;
 	private dragging = false;
-	/** The year on screen: its items that pass the filter, and their hues. */
 	private shown!: CalendarSlice;
 
 	constructor(private panel: Panel, private day: CalendarDay, private host: YearOverviewHost) {
@@ -101,7 +102,7 @@ class YearOverview {
 		this.drawPick();
 	}
 
-	private drawYear(): void {
+	drawYear(): void {
 		const year = yearOf(this.day);
 		this.nameEl.setText(String(year));
 		// Always date-aligned: the phone leaves the weekday setting to the desktop.
@@ -159,7 +160,6 @@ class YearOverview {
 		this.drawPick();
 	}
 
-	/** Marks the picked day in its row and names what is on it. */
 	private drawPick(): void {
 		const { month, dayOfMonth } = dayParts(this.day);
 		this.pickEl?.remove();
@@ -186,7 +186,7 @@ class YearOverview {
 			this.dress(itemEl, item, hueOf(item));
 			drawItemIcon(itemEl, item, this.host.iconMap(), "lc-year-item-icon");
 			itemEl.createSpan({ cls: "lc-item-title", text: item.title });
-			itemEl.addEventListener("click", () => this.host.onItemTap(item, hueOf(item)));
+			itemEl.addEventListener("click", () => this.host.onItemTap(item, hueOf(item), () => this.panel.close()));
 		}
 	}
 

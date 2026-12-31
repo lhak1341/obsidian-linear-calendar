@@ -1,7 +1,7 @@
 import { setIcon } from "obsidian";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
 import { hueColour } from "../constants";
-import { moveAnniversarySwitch, remindShortcutOf, unreadableMessage, type EventFormState } from "../eventForm";
+import { isUnchanged, moveAnniversarySwitch, remindShortcutOf, unreadableMessage, type EventFormState } from "../eventForm";
 import type { UnreadableValues } from "../eventFields";
 import { isTitleFixed, openFormState, submitForm } from "../eventFormNote";
 import { resolveLucideIconId } from "../lucide-icons";
@@ -15,7 +15,6 @@ import { readVaultNames } from "../vaultNames";
 import { categoryPicker, dateText, datePicker, descriptionPicker, iconPicker, remindPicker, type Picker, type PickerHost } from "./capturePickers";
 import { phoneHues } from "./phoneHues";
 
-/** One chip under the title. */
 interface Chip {
 	/** What it sets: its text while unset, and always the start of its accessible name. */
 	name: string;
@@ -29,32 +28,27 @@ interface Chip {
 	textEl: HTMLElement;
 }
 
-/** The fields that may hold what the form can't show, in the chips' order after the title. */
 const UNREADABLE_FIELDS: readonly (keyof UnreadableValues)[] = ["title", "icon", "description", "dateEnd", "remindOn", "anniversary"];
 
 /**
- * The create and edit form on a phone: a bar on top of the keyboard, with the title and
- * Create/Save on one line and a row of chips under it, over the calendar. A chip swaps the keyboard
- * for its field's picker (`capturePickers.ts`); the title brings the keyboard back. Open it with
- * `openEventForm`.
- *
- * It hangs off the body, not an Obsidian `Modal`: a modal closes on any tap outside, and this one
- * must not drop what was typed.
+ * Open it with `openEventForm`. It hangs off the body, not an Obsidian `Modal`, which closes on any
+ * tap outside: this one keeps anything entered.
  */
 export class CaptureBar {
 	private form: EventFormState;
+	private readonly openedForm: EventFormState;
 	private readonly runHues: Map<string, TagHue>;
 	private readVault: { tags: Set<string>; hues: Map<string, TagHue> } | null = null;
 	private rootEl!: HTMLElement;
 	private messagesEl!: HTMLElement;
 	private pickerEl!: HTMLElement;
 	private chips: Chip[] = [];
-	/** The chip whose picker is open. */
 	private picking: Chip | null = null;
 	private readonly pickerHost: PickerHost;
 
 	constructor(private deps: EventFormDeps, day: CalendarDay = today(), private editFilePath?: string) {
-		this.form = openFormState(deps.app, this.settings, day, editFilePath);
+		this.openedForm = openFormState(deps.app, this.settings, day, editFilePath);
+		this.form = this.openedForm;
 		this.runHues = phoneHues(deps.source, this.settings);
 
 		this.pickerHost = {
@@ -72,7 +66,7 @@ export class CaptureBar {
 		return this.deps.getSettings();
 	}
 
-	/** Every calendar tag in the vault, and the hues with those tags' joined. A pass over the vault: read once, when first needed. */
+	/** A pass over the vault: read once, when first needed. */
 	private vault(): { tags: Set<string>; hues: Map<string, TagHue> } {
 		if (!this.readVault) {
 			const tags = readVaultNames(this.deps.app).calendarTags;
@@ -81,7 +75,6 @@ export class CaptureBar {
 		return this.readVault;
 	}
 
-	/** Every category, also one only another year's notes use. */
 	private categories(): string[] {
 		const { colorMap, iconMap } = this.settings;
 		const { tags, hues } = this.vault();
@@ -144,10 +137,10 @@ export class CaptureBar {
 		if (submitForm(this.form, this.deps.eventNotes, this.settings, this.editFilePath)) this.close();
 	}
 
-	/** Never drops a title or an edit: only × does that. */
+	/** Never drops anything entered: only × does that. */
 	private tapOutside(): void {
 		if (this.picking) this.closePicker();
-		else if (!this.editFilePath && !this.form.title.trim()) this.close();
+		else if (isUnchanged(this.form, this.openedForm, this.settings.defaultMapping)) this.close();
 	}
 
 	private onKey(evt: KeyboardEvent): void {
@@ -243,7 +236,7 @@ export class CaptureBar {
 		this.refresh();
 	}
 
-	/** Brings the chips and the messages in line with the form. An open picker redraws itself. */
+	/** Leaves an open picker alone: it redraws itself. */
 	private refresh(): void {
 		for (const chip of this.chips) {
 			const { name, el, iconEl, textEl, picker } = chip;

@@ -91,6 +91,15 @@ export function buildEventFields(state: EventFormState, { remindProp }: { remind
 	};
 }
 
+/** Whether `state` holds nothing a save would add to or change from `opened`. Spaces around a text don't count. */
+export function isUnchanged(state: EventFormState, opened: EventFormState, mapping: { remindProp: string }): boolean {
+	if (state === opened) return true;
+	const [now, before] = [state, opened].map((form) =>
+		buildEventFields({ ...form, title: form.title.trim(), description: form.description.trim() }, mapping));
+	// Two forms that can't be saved compare equal whatever was typed.
+	return now.ok && before.ok && JSON.stringify(now) === JSON.stringify(before);
+}
+
 /** The form after the user moved the anniversary switch: its position now replaces a value the form couldn't read. */
 export function moveAnniversarySwitch(state: EventFormState, anniversary: boolean): EventFormState {
 	return { ...state, anniversary, unreadable: { ...state.unreadable, anniversary: undefined } };

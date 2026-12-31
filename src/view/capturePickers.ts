@@ -8,12 +8,10 @@ import { addMonthsClamped, calendarDay, dayParts, daysInMonth, formatDayLabel, f
 import { categoryLabel, categoryOf } from "../utils/category";
 import { weekdayLabel } from "./dayMarks";
 
-/** What a picker reads and changes. */
 export interface PickerHost {
 	readonly source: DataSource;
 	/** Read at call time — settings are mutable. */
 	getSettings: () => PluginSettings;
-	/** The tags the category picker offers. */
 	categories(): readonly string[];
 	/** A category's CSS colour, the same for as long as the form is open. */
 	colourOf(category: string): string;
@@ -23,10 +21,10 @@ export interface PickerHost {
 	close(): void;
 }
 
-/** Draws one field's picker into `parent`; a picker redraws itself after its own changes. */
+/** The bar never redraws an open picker: one that stays open after a change it shows redraws itself. */
 export type Picker = (parent: HTMLElement, host: PickerHost) => void;
 
-/** A form's date in words, with its year when that is not this one; "" for none. */
+/** With its year when that is not this one; "" for no date. */
 export function dateText(value: string): string {
 	const day = parseDateString(value);
 	if (day === null) return "";
@@ -49,12 +47,11 @@ function addOption(parent: HTMLElement, { cls, label, text, pressed }: OptionIni
 	return button;
 }
 
-/** 1 = Monday, which starts the month grid's weeks. */
+/** 1 = Monday. */
 const WEEK_START = 1;
 /** A month grid's day has room for this many dots. */
 const MAX_DOTS = 3;
 
-/** A month grid with a tab for each end of the event. */
 export const datePicker: Picker = (parent, host) => {
 	const { japaneseWeekdayLabels } = host.getSettings();
 	const firstOfMonth = (date: CalendarDay) => calendarDay(yearOf(date), dayParts(date).month, 1);
@@ -144,7 +141,6 @@ export const datePicker: Picker = (parent, host) => {
 	draw();
 };
 
-/** Every category as a chip in its hue; tapping the chosen one takes it back. */
 export const categoryPicker: Picker = (parent, host) => {
 	const options = parent.createDiv({ cls: "lc-capture-options" });
 	const chosen = host.form().tag;
@@ -162,14 +158,14 @@ export const categoryPicker: Picker = (parent, host) => {
 	}
 };
 
-/** Offered before anything is searched for, after the form's own icon and the categories'. */
+/** Offered before anything is searched for. */
 const COMMON_ICONS = [
 	"cake", "gift", "music", "dumbbell", "car", "train-front", "plane", "bed", "house", "shopping-cart", "baby", "dog",
 	"film", "coffee", "utensils", "pill", "stethoscope", "graduation-cap", "book-open", "briefcase", "phone", "trophy",
 ];
 const MAX_ICONS = 60;
 
-/** A search box over a grid of drawings. "Auto" leaves the icon empty, so the category's is used. */
+/** "Auto" leaves the icon empty, so the category's is used. */
 export const iconPicker: Picker = (parent, host) => {
 	const chosen = host.form().icon;
 	const names = lucideIconNames();
@@ -205,7 +201,6 @@ export const descriptionPicker: Picker = (parent, host) => {
 	area.focus({ preventScroll: true });
 };
 
-/** Never, one of the shortcuts, or a date of its own. */
 export const remindPicker: Picker = (parent, host) => {
 	const draw = (): void => {
 		parent.empty();

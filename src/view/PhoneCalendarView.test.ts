@@ -8,8 +8,6 @@ import type { CalendarItem } from "../types";
 import { LinearCalendarView } from "./LinearCalendarView";
 import { PhoneCalendarView } from "./PhoneCalendarView";
 
-/** The calendar by touch: the phone's day list, and the desktop layout as a tablet gets it. */
-
 let close: (() => void)[] = [];
 
 async function openPhone(items: CalendarItem[], dailyNotes?: Record<string, string>, hiddenCategories: string[] = []) {
@@ -40,7 +38,6 @@ async function openYear(items: CalendarItem[], dailyNotes?: Record<string, strin
 const button = (label: string) => all("button").find((el) => el.textContent === label || el.getAttribute("aria-label") === label);
 const press = (label: string) => mouse(the(label, button(label)), "click");
 const line = (iso: string) => the(iso, all("[data-day]").find((el) => el.dataset.day === iso));
-/** The titles on a day's line, in order. */
 const titlesOn = (iso: string) => [...line(iso).querySelectorAll(".lc-item-title")].map((el) => el.textContent);
 const onLine = (iso: string, title: string) =>
 	the(title, [...line(iso).querySelectorAll<HTMLElement>("button")].find((el) => el.querySelector(".lc-item-title")?.textContent === title));
@@ -53,13 +50,15 @@ beforeEach(() => {
 	vi.useFakeTimers({ now: new Date("2026-06-15T12:00:00") }); // The clock, not a calendar day.
 });
 
-afterEach(() => {
+afterEach(async () => {
 	for (const fn of close) fn();
 	close = [];
 	document.body.empty();
 	Object.assign(Platform, { isMobile: false, isPhone: false, isTablet: false });
 	Menu.shown = null;
 	vi.useRealTimers();
+	// Without a real turn of the event loop the closed lists are never freed, and the file runs out of memory.
+	await new Promise((resolve) => setTimeout(resolve));
 });
 
 const work = { tags: ["linear-calendar/work"] };
@@ -243,6 +242,50 @@ describe("the line at the top", () => {
 		expect(readDay()).toBe("Tue 1 Dec");
 	});
 
+	const yearIsOpen = () => all(".lc-year").length > 0;
+	const readItems = () => all(".lc-year-item .lc-item-title").map((el) => el.textContent);
+	const trip = item("Trip", "2026-09-12");
+
+	it.each([["Open note", trip], ["Open source note", item("Trip", "2026-09-12", "2026-09-12", { kind: "reminder" })]])("stays when %s closes the full-screen year to show the note", async (action, tapped) => {
+		const { openLinkText } = await openPhone([tapped]);
+		openYear();
+		tapYear(9, 12);
+		mouse(all(".lc-year-item")[0], "click");
+		expect(yearIsOpen()).toBe(true);
+		press(action);
+		expect(openLinkText.mock.calls).toEqual([["Events/Trip.md", "", false]]);
+		expect([yearIsOpen(), panel()]).toEqual([false, undefined]);
+		expect(topDay()).toBe("2026-06-15");
+	});
+
+	it("is not where an edit from the full-screen year leads: the year stays, and shows the change on the same day", async () => {
+		const { vault, itemChanges } = await openPhone([trip]);
+		openYear();
+		tapYear(9, 12);
+		mouse(all(".lc-year-item")[0], "click");
+		press("Edit");
+		expect([startDate() !== undefined, yearIsOpen()]).toEqual([true, true]);
+		vault.items = [item("Long trip", "2026-09-12", "2026-09-14")];
+		itemChanges.fire();
+		expect(readDay()).toBe("Sat 12 Sep");
+		expect(readItems()).toEqual(["Long trip"]);
+	});
+
+	it("is all an item change redraws once the full-screen year has closed", async () => {
+		const { itemChanges } = await openPhone([trip]);
+		openYear();
+		const rows = all(".lc-year-rows")[0];
+		/** Whether an item change draws the year's rows anew. */
+		const redraws = () => {
+			const january = rows.firstElementChild;
+			itemChanges.fire();
+			return rows.firstElementChild !== january;
+		};
+		expect(redraws()).toBe(true);
+		press("Go to day");
+		expect(redraws()).toBe(false);
+	});
+
 	it("keeps the day being read when the year is paged, to a month's end where it has to", async () => {
 		await openPhone([]);
 		openYear();
@@ -259,7 +302,7 @@ describe("the line at the top", () => {
 		expect(stripMonths()).toBe(AHEAD);
 		touch("pointermove", 0.5); // No press yet.
 		expect(topDay()).toBe("2026-06-15");
-		touch("pointerdown", 0.5); // Day 182 of the 365 from 1 June.
+		touch("pointerdown", 0.5); // 182 days on from 1 June.
 		expect(topDay()).toBe("2026-11-30");
 		touch("pointermove", 2);
 		expect(topDay()).toBe("2027-05-31");
@@ -287,7 +330,7 @@ describe("the line at the top", () => {
 		touch("pointerdown", 0);
 		expect(topDay()).toBe("2026-01-01");
 		expect(run()).toEqual(["2026-01-01", "2026-12-31", 365]);
-		touch("pointermove", 0.5); // Day 182 of the 365 from 1 January.
+		touch("pointermove", 0.5); // 182 days on from 1 January.
 		expect(topDay()).toBe("2026-07-02");
 		expect(stripMonths()).toBe(WHOLE_YEAR);
 		touch("pointerup", 0.5);
