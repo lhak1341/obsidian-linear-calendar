@@ -1,10 +1,6 @@
 import { AbstractInputSuggest, type App } from "obsidian";
 
-/**
- * Type-ahead over a fixed list of names (folders, files, property keys) for a settings text
- * field. A pick writes the input and fires its `input` and `change` events, so the field's own
- * handlers save it as if typed.
- */
+/** A pick fires the input's `input` and `change` events, so the field's own handlers save it as if typed. */
 export class ListSuggest extends AbstractInputSuggest<string> {
 	constructor(
 		app: App,

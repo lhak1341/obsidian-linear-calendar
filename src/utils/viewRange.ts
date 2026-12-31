@@ -11,8 +11,8 @@ export interface DayWindow {
 
 /**
  * What a calendar shows: a whole year (one row per month), a day window (one row of consecutive
- * days) or a day list (one row per day, `first` to `last` inclusive). Hosts build this plain
- * value; `resolveRange` answers every question about it, so no renderer branches on the kind.
+ * days) or a day list (one row per day, `first` to `last` inclusive). `resolveRange` answers every
+ * question about it, so no renderer branches on the kind.
  */
 export type ViewRange =
 	| { kind: "year"; year: number; alignMode: AlignMode }
@@ -45,7 +45,7 @@ export interface RangeRow {
 	emptyColumns: number[];
 }
 
-/** Where a date sits: its row and its 0-based column in that row. */
+/** `column` is 0-based. */
 export interface RangePosition {
 	row: number;
 	column: number;
@@ -53,16 +53,15 @@ export interface RangePosition {
 
 export interface ResolvedRange {
 	readonly rows: RangeRow[];
-	/** First and last day the range shows: what to ask the data source for (bars and chip counts). */
+	/** The first and last day shown, both inclusive: the days to ask the data source for. */
 	readonly first: CalendarDay;
 	readonly last: CalendarDay;
-	/** Bars packed into the range's rows; `DaySpan.row` is a row index. */
 	layoutBars(items: CalendarItem[]): BarLayout;
-	/** The cell holding `date`, or null when the range does not show it. */
+	/** Null when the range does not show `date`. */
 	locate(date: CalendarDay): RangePosition | null;
 }
 
-/** The days a narrow calendar labels; day 30 to the 1st is close, which the stylesheet's collision rules settle. */
+/** Day 30 and the next 1st are too close to label both: the stylesheet's collision rules see to that. */
 const isTick = (day: number) => day === 1 || day % 5 === 0;
 
 export function resolveRange(range: ViewRange): ResolvedRange {
@@ -73,13 +72,13 @@ export function resolveRange(range: ViewRange): ResolvedRange {
 	}
 }
 
-/** The phone's run of days around `today`: the first of last month to the end of next year. */
+/** The phone's normal run of days. */
 export function dayListAround(today: CalendarDay): ViewRange {
 	const { year, month } = dayParts(today);
 	return { kind: "dayList", first: calendarDay(year, month - 1, 1), last: calendarDay(year + 1, 11, 31) };
 }
 
-/** The phone's run for a month outside `dayListAround`: that whole calendar year. */
+/** The phone's run for a day outside `dayListAround`. */
 export function dayListOfYear(year: number): ViewRange {
 	return { kind: "dayList", first: calendarDay(year, 0, 1), last: calendarDay(year, 11, 31) };
 }
@@ -114,7 +113,6 @@ function resolveYear(year: number, alignMode: AlignMode): ResolvedRange {
 	};
 }
 
-/** A window's bars and cells share its single row. `DaySpan` days are then 1-based window columns. */
 const WINDOW_ROW = 0;
 
 function resolveWindow(window: DayWindow): ResolvedRange {
@@ -191,7 +189,6 @@ function layoutWindow(items: CalendarItem[], window: DayWindow, maxLanes: number
 	};
 }
 
-/** One row per day, each a single cell labelled with its month. */
 function resolveDayList(first: CalendarDay, last: CalendarDay): ResolvedRange {
 	const rows = Array.from({ length: last - first + 1 }, (_, row): RangeRow => {
 		const date = addDays(first, row);

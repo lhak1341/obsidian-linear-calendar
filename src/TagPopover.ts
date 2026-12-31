@@ -1,8 +1,7 @@
 /**
- * A small editor that opens under a settings-tab tag chip, in Obsidian's menu chrome. It closes
- * on Escape or a press outside it (except inside a suggestion popover, which Obsidian mounts on
- * `body`), and gives focus back to its chip. It carries `lk-root`: the settings tab sits outside
- * every root, and the hue swatches read the contract hues.
+ * Closes on Escape or a press outside it, except on its chip, whose click closes it, or in a
+ * suggestion popover, which Obsidian mounts on `body`. It carries `lk-root`: the settings tab sits
+ * outside every root, and the hue swatches read the contract hues.
  */
 export class TagPopover {
 	readonly el: HTMLElement;
@@ -36,12 +35,10 @@ export class TagPopover {
 		doc.addEventListener("keydown", this.onKey, true);
 	}
 
-	/** Moves focus to the first control, once the caller has filled the popover. */
 	focusFirst(): void {
 		this.el.querySelector<HTMLElement>("input, button")?.focus();
 	}
 
-	/** True when this popover belongs to `el`, so a second click on its chip closes it. */
 	isFor(el: HTMLElement): boolean {
 		return this.anchor === el;
 	}

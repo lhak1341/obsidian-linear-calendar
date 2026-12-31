@@ -2,7 +2,9 @@ import type { RowRef } from "./GridRenderer";
 import type { ResolvedRange } from "../utils/viewRange";
 import { today, type CalendarDay } from "../utils/calendarDay";
 
-/** Marks today's cell. Where today sits is the range's answer (`locate`); this only paints it. */
+/** How often to look for midnight. */
+const ROLLOVER_CHECK_MS = 60_000;
+
 export class NowIndicator {
 	private markedElements: HTMLElement[] = [];
 	private createdElements: HTMLElement[] = [];
@@ -10,6 +12,7 @@ export class NowIndicator {
 	private rafId: number | null = null;
 	private rowRefs: RowRef[] = [];
 	private range: ResolvedRange | null = null;
+	private lastDay: CalendarDay | null = null;
 
 	render(rowRefs: RowRef[], range: ResolvedRange): void {
 		this.rowRefs = rowRefs;
@@ -22,21 +25,20 @@ export class NowIndicator {
 		}
 		this.clearMarks();
 
-		const showsToday = range.locate(today()) !== null;
-		if (!showsToday) {
-			this.stopInterval();
-			return;
-		}
-
-		// Hourly re-mark, so an open view follows the date. Reads this.rowRefs/this.range, which
-		// always hold the latest render's, so it survives a rebuild between ticks.
+		// Runs even when the range lacks today: midnight can bring it in, as New Year does to a
+		// calendar already showing the new year.
 		this.intervalId ??= window.setInterval(() => {
+			const now = today();
+			if (now === this.lastDay) return;
+			this.lastDay = now;
 			this.clearMarks();
-			this.markToday(today());
-		}, 3600_000);
+			this.markToday(now);
+		}, ROLLOVER_CHECK_MS);
 
+		this.lastDay = today();
 		this.rafId = window.requestAnimationFrame(() => {
 			this.rafId = null;
+			this.clearMarks();
 			this.markToday(today());
 		});
 	}
@@ -62,8 +64,8 @@ export class NowIndicator {
 		}
 
 		const outline = daysGrid.createDiv({ cls: "lc-today-column" });
-		// Percentage-based left/width reflows with the grid on container resize.
-		// Right while columns are equal: wide or narrow, not just above the narrow point (view/CLAUDE.md).
+		// Percentages reflow with the grid on resize. Right while columns are equal: wide or narrow,
+		// not just above the narrow point (view/CLAUDE.md).
 		outline.style.left = `${(column / rowRef.totalCols) * 100}%`;
 		outline.style.width = `${100 / rowRef.totalCols}%`;
 		this.createdElements.push(outline);
@@ -81,19 +83,15 @@ export class NowIndicator {
 		this.createdElements = [];
 	}
 
-	private stopInterval(): void {
-		if (this.intervalId !== null) {
-			window.clearInterval(this.intervalId);
-			this.intervalId = null;
-		}
-	}
-
 	cleanup(): void {
 		if (this.rafId !== null) {
 			cancelAnimationFrame(this.rafId);
 			this.rafId = null;
 		}
-		this.stopInterval();
+		if (this.intervalId !== null) {
+			window.clearInterval(this.intervalId);
+			this.intervalId = null;
+		}
 		this.clearMarks();
 		this.range = null;
 	}

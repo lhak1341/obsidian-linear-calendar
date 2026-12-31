@@ -5,7 +5,6 @@ import type { CalendarDay } from "../utils/calendarDay";
 import type { RangeCell, RangeRow, ResolvedRange } from "../utils/viewRange";
 import { markDailyNote, weekdayLabel } from "./dayMarks";
 
-/** A rendered row of the range: where its bars go and how their spans map onto its grid. */
 export interface RowRef {
 	/** Index into the range's rows; matches `DaySpan.row`. */
 	row: number;
@@ -24,7 +23,6 @@ export interface GridRenderCallbacks {
 
 export interface GridRenderOptions {
 	range: ResolvedRange;
-	/** The day's daily note, if it has one. */
 	dailyNoteAt: (day: CalendarDay) => TFile | undefined;
 	dailyNoteColor: string | null;
 	dailyNoteStyle: DailyNoteStyle;
@@ -32,7 +30,6 @@ export interface GridRenderOptions {
 	callbacks: GridRenderCallbacks;
 }
 
-/** Draws the range's rows as day cells. Which days a row holds, and where, is the range's business. */
 export class GridRenderer {
 	private containerEl: HTMLElement;
 	private rowRefs: RowRef[] = [];
@@ -42,7 +39,7 @@ export class GridRenderer {
 	private onDayDblClick?: (day: CalendarDay) => void;
 	private onDayContextMenu?: (day: CalendarDay, event: MouseEvent) => void;
 
-	// Render-pass-constant state, set once per render() call and read by every private method below.
+	// Set by each `render()`.
 	private dailyNoteAt!: (day: CalendarDay) => TFile | undefined;
 	private dailyNoteColor!: string | null;
 	private dailyNoteStyle!: DailyNoteStyle;
@@ -69,7 +66,6 @@ export class GridRenderer {
 		return this.rowRefs;
 	}
 
-	/** One `.lc-month-row` per range row, days along the columns. */
 	private renderRows(rows: RangeRow[]): RowRef[] {
 		this.containerEl.empty();
 
@@ -128,9 +124,7 @@ export class GridRenderer {
 		}
 
 		if (hasDailyNote) {
-			// Fires on a single click only once 220ms pass with no dblclick — debounce() with
-			// `resetTimer: true` both delays and (via `.cancel()`) disambiguates against a
-			// following dblclick.
+			// A following dblclick cancels this, so the note opens only when 220ms pass without one.
 			const singleClickDebounced = debounce(
 				() => this.onDayClick?.(day),
 				220,

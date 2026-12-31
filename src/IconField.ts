@@ -7,11 +7,10 @@ interface IconFieldOptions {
 	placeholder?: string;
 	/** Fires on every keystroke and suggestion pick — value may still be in flux. */
 	onPreview?: (value: string) => void;
-	/** Fires on blur — value is settled. */
+	/** Fires on the input's `change`: on blur or Enter, after an edit. */
 	onCommit?: (value: string) => void;
 }
 
-/** Icon text input + live preview + Lucide autocomplete, wired as one widget. */
 export class IconField {
 	readonly inputEl: HTMLInputElement;
 	private readonly previewEl: HTMLSpanElement;

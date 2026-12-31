@@ -29,9 +29,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 };
 
 /**
- * The 8 contract hues in the @lhak/style fixed order (`HUES` in its token contract, which the
- * package root does not export). Tags without a chosen hue take them in this order, repeating
- * past 8; names and icons tell repeats apart.
+ * A copy of `HUES` in @lhak/style's token contract, which the package root does not export.
+ * Automatic hues repeat past 8; names and icons tell repeats apart.
  */
 export const HUE_ORDER = ["blue", "orange", "green", "purple", "cyan", "pink", "yellow", "red"] as const satisfies readonly Hue[];
 
@@ -39,14 +38,10 @@ export const HUE_ORDER = ["blue", "orange", "green", "purple", "cyan", "pink", "
 const _everyHue: Exclude<Hue, (typeof HUE_ORDER)[number]> extends never ? true : never = true;
 void _everyHue;
 
-/** The picker's choices: the 8 hues, then grey. Only HUE_ORDER is assigned automatically. */
+/** The picker's choices. Only HUE_ORDER is assigned automatically. */
 export const TAG_HUES = [...HUE_ORDER, "grey"] as const satisfies readonly TagHue[];
 
-/**
- * The CSS colour of a tag hue, read from the contract (resolves under `.lk-root`). Grey is
- * `--lc-grey` (`styles.src.css`): the theme's muted neutral at the hues' lightness, so it stays
- * level with them in light and dark, neutral in Capritarius and warm in Primary.
- */
+/** Resolves only under `.lk-root`. `--lc-grey` is defined, and explained, in `styles.src.css`. */
 export function hueColour(hue: TagHue): string {
 	return hue === "grey" ? "var(--lc-grey)" : `var(--lk-${hue})`;
 }

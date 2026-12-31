@@ -8,7 +8,7 @@
 - `mountRollingStrip` is a one-line `new RollingStrip(...)`; the strip itself lives in `view/RollingStrip.ts` (a class implementing `RollingStripHandle`). `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note or settings change), not only on navigation; not after an item change or a category toggle, which repaint bars only and cannot move the window. The dashboard uses it only for a range label (`CalendarPanel.ts`). It passes local-midnight `Date`s, converted from `CalendarDay` in `RollingStrip` at the last moment (pinned in `view/CalendarRenderer.test.ts`).
 - Types used only internally by it (e.g. `RenderConfig`) are **not** part of the
   coordinated surface.
-- `getCalendarData(year)` is for the settings tab, not public. It returns `{ items, colorMap }`: every item touching `year`, each with its own span (not cut to the year), so a note across New Year can appear twice (its tail and that year's copy).
+- `itemsInYear(year)` is for the settings tab, not public. It returns every item touching `year`, each with its own span (not cut to the year), so an anniversary across New Year can appear twice (its tail and that year's copy).
 - The dashboard never sees an item, so `CalendarItem`'s
   field shape (e.g. `kind`/`originYear`) is free to reshape without cross-repo
   coordination.

@@ -9,10 +9,7 @@ export interface DragSpan {
 	end: CalendarDay;
 }
 
-/**
- * One press on a bar, from mousedown to mouseup: every decision a drag makes, with no DOM.
- * `DragHandler` feeds it pointer offsets and paints what it answers.
- */
+/** One press on a bar, from mousedown to mouseup: every decision a drag makes, with no DOM. */
 export interface DragSession {
 	/** True once dragging: from the start for a handle, past the threshold on either axis for a body press. */
 	readonly armed: boolean;
@@ -25,7 +22,7 @@ export interface DragSession {
 /** Pointer travel, in px on either axis, before a body press stops being a click and becomes a drag. */
 const DRAG_THRESHOLD_PX = 4;
 
-/** Recurrence projections and reminder ghosts have no independent frontmatter to drag-write to. */
+/** A drop writes the note's start and end, and a recurrence or a reminder is drawn on other dates. */
 export function canDrag(item: CalendarItem): boolean {
 	return item.kind === "event";
 }
@@ -63,7 +60,6 @@ export function startDragSession(original: DragSpan, mode: DragMode, dayWidth: n
 	};
 }
 
-/** The span after `dayDelta` days in `mode`; a resize never crosses the other edge (it stops there). */
 function spanAfter({ start, end }: DragSpan, mode: DragMode, dayDelta: number): DragSpan {
 	if (mode === "resize-end") {
 		const newEnd = addDays(end, dayDelta);

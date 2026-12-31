@@ -3,7 +3,6 @@ import type { BarInfo } from "./BarRenderer";
 import { hueColour } from "../constants";
 import { formatDayLabel, type CalendarDay } from "../utils/calendarDay";
 
-/** What a hovered grid element stands for, looked up by element. */
 export interface TooltipSources {
 	bar: (el: HTMLElement) => BarInfo | undefined;
 	day: (el: HTMLElement) => CalendarDay | undefined;
@@ -89,12 +88,10 @@ export class Tooltip {
 		let top = evt.clientY - parentRect.top - tooltipH - 10;
 		let left = evt.clientX - parentRect.left + 12;
 
-		// Flip below cursor if too close to top
 		if (top < 0) {
 			top = evt.clientY - parentRect.top + 14;
 		}
 
-		// Clamp horizontally
 		const maxLeft = parentRect.width - tooltipW;
 		if (left > maxLeft) left = evt.clientX - parentRect.left - tooltipW - 12;
 		if (left < 0) left = 0;

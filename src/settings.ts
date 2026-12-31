@@ -18,14 +18,12 @@ import { FILENAME_TITLE, FONT_SOURCE_KEYS, PROPERTY_ROWS, readControl, readPrope
 type AppWithPlugins = App & { plugins?: { enabledPlugins?: Set<string> } };
 
 /**
- * The settings tab, declared as definitions (Obsidian 1.13), so Obsidian renders the rows and
- * finds them in its settings search. `control` rows read and write through `settingControls.ts`;
- * a row with live feedback or its own widgets (tag chips, highlight colour, date format,
- * property fields with a suggester) is a `render` row that saves itself.
+ * Declared as definitions, so Obsidian renders the rows and finds them in its settings search.
+ * `control` rows read and write through `settingControls.ts`; a row with live feedback or its own
+ * widgets is a `render` row that saves itself.
  */
 export class LinearCalendarSettingTab extends PluginSettingTab {
 	plugin: LinearCalendarPlugin;
-	/** The open tag editor, closed when the rows rebuild and when the tab hides. */
 	private popover: TagPopover | null = null;
 
 	constructor(app: App, plugin: LinearCalendarPlugin) {
@@ -51,9 +49,8 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 	}
 
 	/**
-	 * Rebuilds the rows where the user is. Rebuilding empties the tab first, which collapses its
-	 * scroll container and clamps its scroll to the top, so the position is read before and
-	 * restored after. Never from a text field's keystroke: the rebuilt field comes back empty.
+	 * Keeps the scroll position: `update` empties the tab first, which clamps its scroll to the top.
+	 * Never call this from a text field's keystroke: the rebuilt field comes back empty.
 	 */
 	private rebuild(): void {
 		const scroller = scrollingAncestor(this.containerEl);
@@ -66,11 +63,10 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		await this.plugin.saveSettings();
 	}
 
-	/** Sections in the order they are used: tags most, then looks, then once-set options. */
 	override getSettingDefinitions(): SettingDefinitionItem[] {
 		const settings = () => this.plugin.settings;
-		// One metadata-cache pass, on the first row that needs it: never when Obsidian builds
-		// these definitions at load to index them for search.
+		// Read by the first row that needs it, never when Obsidian builds these definitions at load
+		// to index them for search: it is a pass over the whole metadata cache.
 		let names: VaultNames | null = null;
 		const vaultNames = () => (names ??= readVaultNames(this.app));
 		const font = (role: "heading" | "body" | "mono", name: string, desc: string) =>
@@ -87,8 +83,8 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 						desc: "Line months up by date (day 1 under day 1) or by weekday.",
 						control: { type: "dropdown", key: "alignMode", options: { date: "Date (1–31)", weekday: "Weekday" } },
 					},
-					...font("heading", "Heading font", "The toolbar, event names on bars and the tooltip title."),
-					...font("body", "Body font", "Tooltip descriptions."),
+					...font("heading", "Heading font", "The calendar, its toolbar and the tooltip title. On a phone, the day list and the full-screen year."),
+					...font("body", "Body font", "Tooltip descriptions. On a phone, the form for creating and editing events."),
 					...font("mono", "Monospace font", "Not used by the calendar yet."),
 					{
 						name: "Japanese weekday labels",
@@ -116,7 +112,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 				items: [
 					{
 						name: "Folder",
-						desc: "Where right-click creates new event notes. Empty means the vault root.",
+						desc: "Where new event notes go. Empty means the vault root.",
 						control: { type: "folder", key: "newEventFolder", placeholder: "Vault root" },
 					},
 					this.dateFormatRow(),
@@ -144,9 +140,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		];
 	}
 
-	// ---- Tag hues ----
-
-	/** The tag chips. Search finds the row by any tag that has a chosen hue or icon. */
+	/** Search finds the row by any tag that has a chosen hue or icon. */
 	private tagRow(vaultNames: () => VaultNames): SettingDefinitionRender {
 		const { colorMap, iconMap } = this.plugin.settings;
 		const configured = new Set([...Object.keys(colorMap), ...Object.keys(iconMap)]);
@@ -164,7 +158,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 
 	private renderTagChips(wrap: HTMLElement, names: VaultNames): void {
 		const { colorMap, iconMap } = this.plugin.settings;
-		const { items } = this.plugin.getCalendarData(yearOf(today()));
+		const items = this.plugin.itemsInYear(yearOf(today()));
 		const chips = tagChips(buildTagColorMap(items, colorMap), colorMap, iconMap, names.calendarTags);
 		for (const chip of chips) {
 			const button = this.tagChipButton(wrap, chip);
@@ -206,7 +200,6 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		return popover;
 	}
 
-	/** One tag's editor: Auto or one of the 9 hues, its icon, and Remove when no note uses it. */
 	private openTagEditor(chip: TagChip, anchor: HTMLElement): void {
 		const { colorMap, iconMap } = this.plugin.settings;
 		const label = categoryLabel(chip.tag);
@@ -242,7 +235,6 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		popover.focusFirst();
 	}
 
-	/** The add editor: a subtag name, warned when no note uses it, and its first hue. */
 	private openAddTag(anchor: HTMLElement, names: VaultNames): void {
 		const { colorMap } = this.plugin.settings;
 		const popover = this.openPopover(anchor, "Add tag");
@@ -262,7 +254,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 			if (!input.value.trim()) return;
 			const tag = subtagFromInput(input.value);
 			if (!tag) {
-				warning.setText("A tag name cannot contain spaces.");
+				warning.setText("Enter a tag name without spaces.");
 				return;
 			}
 			colorMap[tag] = hue;
@@ -275,9 +267,6 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		popover.focusFirst();
 	}
 
-	// ---- Daily notes ----
-
-	/** A colour picker; `null` follows the accent, so a reset button shows only for a custom colour. */
 	private highlightRow(): SettingDefinitionRender {
 		return {
 			name: "Highlight colour",
@@ -317,9 +306,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		return rgbToHex(rgb);
 	}
 
-	// ---- New event ----
-
-	/** The format with a live preview, updated in place on each keystroke. */
+	/** The preview is updated in place: a rebuild would empty the field being typed in. */
 	private dateFormatRow(): SettingDefinitionRender {
 		return {
 			name: "Filename date format",
@@ -351,9 +338,6 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 		return templater ? desc : `${desc} Templater is off, so new notes skip the template.`;
 	}
 
-	// ---- Frontmatter properties ----
-
-	/** A property-name field that suggests the vault's keys. The label's shows only for a property. */
 	private propertyRow(row: (typeof PROPERTY_ROWS)[number], vaultNames: () => VaultNames): SettingDefinitionRender {
 		return {
 			name: row.name,
@@ -376,10 +360,7 @@ export class LinearCalendarSettingTab extends PluginSettingTab {
 	}
 }
 
-/**
- * A hue choice: optionally Auto (no chosen hue), then one swatch per tag hue, the chosen one
- * pressed. `onPick` gets null for Auto.
- */
+/** In `chosen` and `onPick`, null is Auto. */
 function addHueRow(parent: HTMLElement, chosen: TagHue | null, withAuto: boolean, onPick: (hue: TagHue | null) => void): void {
 	const row = parent.createDiv({ cls: "lc-hue-row", attr: { role: "group", "aria-label": "Hue" } });
 	const buttons: HTMLButtonElement[] = [];

@@ -5,21 +5,8 @@ import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./Calend
 import { createDailyNote } from "./calendarInteractions";
 import { applyFontRoles } from "@lhak/style/obsidian-helpers/font-roles";
 import { today, yearOf, type CalendarDay } from "../utils/calendarDay";
-import { restoreViewState, type ViewState } from "../utils/viewState";
+import { MAX_ROW_HEIGHT, restoreViewState, type ViewState } from "../utils/viewState";
 
-/**
- * Public interface:
- *   getState()         — persists { year, hiddenCategories, rowHeight } across reloads
- *   setState(s, r)     — restores persisted state, then re-renders
- *
- * Re-render triggers owned here: year nav (buttons, arrow keys), Today, setState.
- *   Item, daily-note and settings changes are CalendarRenderer's own subscriptions; the category
- *   toggle is its own too. Fonts are re-applied after every full render (afterRender), which is
- *   how a settings save reaches them.
- *
- * Lifecycle: onOpen builds DOM once; renderCalendar() syncs the toolbar and repaints the grid each call.
- *   onClose cleans up CalendarRenderer (subscriptions, NowIndicator timer, Tooltip listener).
- */
 export class LinearCalendarView extends ItemView {
 	private currentYear: number;
 	/** Refilled in place by setState: CalendarRenderer holds this same set. */
@@ -144,7 +131,7 @@ export class LinearCalendarView extends ItemView {
 			attr: {
 				type: "range",
 				min: "0",
-				max: "100",
+				max: String(MAX_ROW_HEIGHT),
 				step: "1",
 				"aria-label": "Row height",
 			},
@@ -181,7 +168,6 @@ export class LinearCalendarView extends ItemView {
 		this.calendarRenderer.render();
 	}
 
-	/** Read by CalendarRenderer on every full render, so a settings save picks up a new align mode. */
 	private renderConfig(): RenderConfig {
 		return {
 			range: { kind: "year", year: this.currentYear, alignMode: this.deps.getSettings().alignMode },

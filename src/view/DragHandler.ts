@@ -4,7 +4,6 @@ import { startDragSession, type DragMode, type DragSession, type DragSpan } from
 import type { CalendarDay } from "../utils/calendarDay";
 import type { DropCommitFn } from "../types";
 
-/** What one `BarRenderer.render` pass hands every bar it attaches: the rendered rows and the bar layout drags are previewed against. */
 export interface DragScene {
 	rowRefs: RowRef[];
 	layout: BarLayout;
@@ -13,7 +12,6 @@ export interface DragScene {
 interface DragContext {
 	session: DragSession;
 	barEl: HTMLElement;
-	/** The bar's `--lc-hue`, copied onto its ghosts. */
 	barHue: string;
 	barLabel: string;
 	filePath: string;
@@ -27,13 +25,11 @@ interface DragContext {
 }
 
 /**
- * The DOM side of a drag: listeners, cursor and dragging classes, the ghost pool, grid styling.
- * It decides nothing: whether a press is a click, which day the pointer is on, and whether a
- * release writes are the `DragSession`'s (`utils/dragSession.ts`, tested).
+ * The DOM side of a drag. It decides nothing: whether a press is a click, which day the pointer is
+ * on, and whether a release writes are the `DragSession`'s.
  */
 export class DragHandler {
 	private ctx: DragContext | null = null;
-	/** Reusable ghost pool — update in place, hide extras */
 	private ghostPool: HTMLElement[] = [];
 	private activeGhostCount = 0;
 	private boundMouseMove: (e: MouseEvent) => void;
@@ -56,8 +52,8 @@ export class DragHandler {
 		leftHandle.addEventListener("mousedown", (e) => onHandle(e, "resize-start"));
 		rightHandle.addEventListener("mousedown", (e) => onHandle(e, "resize-end"));
 
-		// A body press is ambiguous with a plain click (which opens the note, see BarRenderer's
-		// click listener): the session arms only once the pointer has really moved.
+		// A body press may be a plain click, which opens the note (BarRenderer's click listener): the
+		// session arms only once the pointer has really moved.
 		barEl.addEventListener("mousedown", (e) => {
 			if (e.button !== 0) return;
 			if ((e.target as HTMLElement).classList.contains("lc-drag-handle")) return;
@@ -113,7 +109,6 @@ export class DragHandler {
 
 		const { home, ghosts } = scene.layout.previewMove(homeRow, span.start, span.end);
 
-		// Update real bar in its home row
 		const homeOffset = scene.rowRefs.find((r) => r.row === homeRow)?.weekdayOffset ?? 0;
 		if (home) {
 			barEl.style.gridColumn = gridArea(home, 0, homeOffset).gridColumn;
@@ -123,7 +118,6 @@ export class DragHandler {
 			barEl.addClass("lc-hidden");
 		}
 
-		// Update ghosts — reuse pooled elements
 		let gi = 0;
 
 		for (const ghostSpan of ghosts) {
@@ -148,7 +142,6 @@ export class DragHandler {
 			ghost.style.setProperty("--lc-hue", barHue);
 			(ghost.firstChild as HTMLElement).textContent = barLabel;
 
-			// Move ghost to correct container if needed
 			if (ghost.parentElement !== rowRef.barsContainer) {
 				rowRef.barsContainer.appendChild(ghost);
 			}
@@ -156,7 +149,6 @@ export class DragHandler {
 			gi++;
 		}
 
-		// Hide unused ghosts
 		for (let i = gi; i < this.activeGhostCount; i++) {
 			this.ghostPool[i].addClass("lc-hidden");
 		}
@@ -192,7 +184,7 @@ export class DragHandler {
 		}
 
 		if (!commit) return;
-		// Delegate the write; the scanner's onChange repaints the moved bar.
+		// The scanner's onChange repaints the moved bar.
 		await this.onDropCommit(ctx.filePath, ctx.originalStart, commit.start, commit.end);
 	}
 

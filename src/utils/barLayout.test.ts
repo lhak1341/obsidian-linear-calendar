@@ -85,7 +85,7 @@ describe("layoutBars: placements", () => {
 		for (const m of [0, 1, 2]) expect(layout.placementsFor(m)[0].segment.item).toBe(src);
 	});
 
-	it("lets two bars share a lane when there is a gap day between them", () => {
+	it("lets a bar share a lane with one that ends the day before it starts", () => {
 		const lanes = layoutBars([jan(1, 9), jan(10, 20)], 2024, 8).placementsFor(0).map((p) => p.lane);
 		expect(lanes).toEqual([0, 0]);
 	});
@@ -116,7 +116,7 @@ describe("layoutBars: placements", () => {
 		expect(placements.map((p) => p.lane)).toEqual([0, 1]);
 	});
 
-	it("drops everything when maxRows is 0", () => {
+	it("drops everything when maxLanes is 0", () => {
 		expect(layoutBars([jan(1, 10)], 2024, 0).placementsFor(0)).toEqual([]);
 	});
 });

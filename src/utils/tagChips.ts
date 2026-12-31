@@ -3,21 +3,19 @@ import { UNCATEGORIZED } from "./category";
 
 const PREFIX = "linear-calendar/";
 
-/** One tag as the settings tab lists it. */
 export interface TagChip {
 	tag: string;
 	/** The hue it paints with: the chosen one, else its automatic one; null when it has neither. */
 	hue: TagHue | null;
 	/** True when the hue is chosen (`colorMap`), false when it is automatic. */
 	chosen: boolean;
-	/** True when some note uses the tag, so clearing its settings cannot make it disappear. */
+	/** True when some note uses the tag, and always for uncategorized; Remove is offered only when false. */
 	inNotes: boolean;
 }
 
 /**
- * The tags the settings tab shows, in calendar order: the categories of this year's items
- * (`autoMap`, first appearance), then tags that only have settings. A tag with settings but no
- * notes is listed so it can be removed.
+ * The categories in `autoMap`, in its order, then tags that only have settings: one that no note
+ * uses must still be listed in the settings tab, or it could not be removed.
  */
 export function tagChips(
 	autoMap: Map<string, TagHue>,

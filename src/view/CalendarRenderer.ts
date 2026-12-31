@@ -18,7 +18,7 @@ import { NowIndicator } from "./NowIndicator";
 import { Tooltip } from "./Tooltip";
 import { CategoryChips } from "./CategoryChips";
 
-/** What a host shows; `CalendarHost.config` is read on every full render. */
+/** Read from `CalendarHost.config` on every full render. */
 export interface RenderConfig {
 	range: ViewRange;
 	/** Density slider value; see `updateRowHeight`. */
@@ -36,7 +36,6 @@ export interface CalendarDeps {
 	settingsChanges: SettingsChanges;
 }
 
-/** What one host supplies: where to draw, what to show, and its own extras. */
 export interface CalendarHost {
 	container: HTMLElement;
 	categoriesEl: HTMLElement | null;
@@ -55,11 +54,8 @@ interface CalendarRendererCallbacks extends CalendarInteractions {
 }
 
 /**
- * One calendar in one host. It keeps itself fresh: it subscribes to items, daily notes and settings
- * (`subscribeRepaints` decides how much each repaints), owns the category filter and the
- * note-mutating callbacks. A host calls `render()` after its own state changes (navigation,
- * paging, resize) and `cleanup()` when it closes. Construction and resize policy stay
- * with each host (ADR-0001).
+ * Keeps itself fresh (`subscribeRepaints`): a host calls `render()` only after its own state changes
+ * (navigation, paging, resize). Construction and resize policy stay with each host (ADR-0001).
  */
 export class CalendarRenderer {
 	private gridRenderer: GridRenderer;
@@ -67,7 +63,7 @@ export class CalendarRenderer {
 	private nowIndicator: NowIndicator;
 	private tooltip: Tooltip;
 	private categoryChips: CategoryChips | null;
-	/** A touch device's taps open these; null with a mouse. */
+	/** A touch device's taps open these; null on a desktop. */
 	private panels: TapPanels | null;
 	private tagColorMap = new Map<string, TagHue>();
 	private current: ResolvedRange | null = null;
@@ -99,7 +95,7 @@ export class CalendarRenderer {
 		this.panels = panels;
 		this.barRenderer = new BarRenderer(deps.app, this.callbacks, panels ? (item) => panels.openItem(item) : undefined);
 		this.nowIndicator = new NowIndicator();
-		// Anchor tooltip to container's parent to avoid overflow-x clipping
+		// Inside the container, its overflow would clip the tooltip.
 		this.tooltip = new Tooltip(container.parentElement ?? container);
 		this.categoryChips = categoriesEl
 			? new CategoryChips(categoriesEl, this.tooltip, (tag) => {
@@ -113,7 +109,6 @@ export class CalendarRenderer {
 		);
 	}
 
-	/** Full render from the host's current `config()`, then `afterRender`. */
 	render(): void {
 		const config = this.host.config();
 		const range = resolveRange(config.range);
@@ -154,7 +149,7 @@ export class CalendarRenderer {
 		this.host.afterRender?.();
 	}
 
-	/** Rebuild only bars and category chips for the last render()'s range; preserves the day-cell grid DOM. */
+	/** Keeps the day-cell DOM: no day cell reads the items or the filter. */
 	private renderBars(): void {
 		const rowRefs = this.gridRenderer.getRowRefs();
 		if (!this.current || rowRefs.length === 0) return;
@@ -164,10 +159,7 @@ export class CalendarRenderer {
 		this.renderVisibleBars(rowRefs);
 	}
 
-	/**
-	 * Scan the range's items, refresh category chips (they count everything the range covers),
-	 * and (re)paint the visible bars into rowRefs — shared tail of render() and renderBars().
-	 */
+	/** The chips count everything the range covers, hidden categories too. */
 	private renderVisibleBars(rowRefs: RowRef[]): void {
 		if (!this.current) return;
 		const range = this.current;

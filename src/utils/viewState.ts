@@ -1,7 +1,7 @@
-/** What `LinearCalendarView` persists across reloads (its `getState`/`setState` payload). */
+/** What the calendar view persists across reloads, on desktop and phone (`getState`/`setState`). */
 export type ViewState = {
 	year: number;
-	/** Category keys; the set is rebuilt from this array at runtime. */
+	/** Category keys. An array, since the payload is saved as JSON, which has no set. */
 	hiddenCategories: string[];
 	rowHeight: number;
 };
@@ -9,13 +9,9 @@ export type ViewState = {
 /** A year outside these is a corrupt payload, not one a user paged to. */
 const MIN_YEAR = 1000;
 const MAX_YEAR = 9999;
-/** The density slider's range. */
-const MAX_ROW_HEIGHT = 100;
+export const MAX_ROW_HEIGHT = 100;
 
-/**
- * Applies a persisted payload over `fallback`, field by field: an invalid or missing field
- * keeps its fallback value and the valid ones still apply, so one bad field never loses the rest.
- */
+/** An invalid or missing field takes its `fallback` value, so one bad field never loses the rest. */
 export function restoreViewState(raw: unknown, fallback: ViewState): ViewState {
 	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return fallback;
 	const s = raw as Partial<Record<keyof ViewState, unknown>>;

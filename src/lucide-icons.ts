@@ -1,8 +1,8 @@
 import { getIcon, getIconIds } from "obsidian";
 import lucideTags from "lucide-static/tags.json";
 
-// Search words per icon (e.g. "flask-conical" -> ["lab", "chemistry", ...]), the data lucide.dev's
-// own search runs on. Only the words are bundled: every drawing comes from the running Obsidian.
+// Lucide's search words per icon: "chem" finds `flask-conical` by its "chemistry". Only the words
+// are bundled: every drawing comes from the running Obsidian.
 const LUCIDE_TAGS: Readonly<Record<string, readonly string[]>> = lucideTags;
 
 const LUCIDE_PREFIX = "lucide-";

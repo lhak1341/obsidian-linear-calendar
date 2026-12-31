@@ -77,6 +77,7 @@ Live checks (real layout and input, strips, narrow widths, before/after fingerpr
 
 - `CalendarRenderer` subscribes to items, daily notes and settings in its constructor and unsubscribes in `cleanup()`. `subscribeRepaints` (`calendarRepaints.ts`, tested) maps each to a scope: an item change repaints bars and chips only (day cells never read items), a daily-note change or settings save rebuilds fully. A host never subscribes.
 - A host hands over a `CalendarHost`: a `config()` getter (range + row height) read on every full render, so a settings save picks up a new align mode; its `hiddenCategories` set; `afterRender` (full renders only: the view re-applies fonts there, the strip fires `onRangeChange`); day callbacks. It calls `render()` (no argument) after its own state changes.
+- Every host checks for midnight once a minute. The strip and a day list left on today move with the date. A year view keeps its year, which is saved with the tab (user decision): only `NowIndicator`'s mark moves. Run such a check even while today is off screen, or a calendar already showing next year never marks 1 January.
 
 ## Category toggle re-render scope
 

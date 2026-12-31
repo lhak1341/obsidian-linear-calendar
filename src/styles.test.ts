@@ -1,4 +1,4 @@
-// TypeScript 6 loads no @types on its own; only this test runs in Node.
+// TypeScript 6 loads no @types on its own.
 /// <reference types="node" />
 import { readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -31,7 +31,6 @@ function ruleBody(css: string, selector: string): string {
 	return new RegExp(`(?:^|[},]\\s*)${escaped}\\s*(?:,[^{}]*)?\\{([^}]*)\\}`, "m").exec(css)?.[1] ?? "";
 }
 
-/** The value one property takes in a rule body. */
 function value(body: string, property: string): string | undefined {
 	return new RegExp(`(?:^|[;{\\s])${property}:\\s*([^;]+);`).exec(body)?.[1]?.trim();
 }

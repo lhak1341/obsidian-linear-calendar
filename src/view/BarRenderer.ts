@@ -10,7 +10,6 @@ import { categoryOf } from "../utils/category";
 import { canDrag } from "../utils/dragSession";
 import { DragHandler } from "./DragHandler";
 
-/** Data a bar carries for consumers (e.g. Tooltip) that need it without touching the DOM. */
 export interface BarInfo {
 	item: CalendarItem;
 	hue: TagHue;

@@ -1,5 +1,5 @@
 import { Platform, Plugin, WorkspaceLeaf } from "obsidian";
-import type { CalendarItem, PluginSettings, TagHue } from "./types";
+import type { CalendarItem, PluginSettings } from "./types";
 import { DEFAULT_SETTINGS, VIEW_TYPE_LINEAR_CALENDAR } from "./constants";
 import { LinearCalendarView } from "./view/LinearCalendarView";
 import { PhoneCalendarView } from "./view/PhoneCalendarView";
@@ -13,7 +13,6 @@ import { openEventForm } from "./openEventForm";
 import { RollingStrip } from "./view/RollingStrip";
 import type { CalendarDeps } from "./view/CalendarRenderer";
 import type { RollingStripHandle } from "./view/RollingStrip";
-import { buildTagColorMap } from "./utils/colorUtils";
 import { loadSettingsFrom } from "./savedSettings";
 import { calendarDay } from "./utils/calendarDay";
 
@@ -66,24 +65,14 @@ export default class LinearCalendarPlugin extends Plugin {
 		this.settingsChanges.notify();
 	}
 
-	/**
-	 * The items touching `year` (each with its own span, not cut to the year) + each tag's resolved
-	 * hue name. For the settings tab; no other plugin calls it.
-	 */
-	getCalendarData(year: number): { items: CalendarItem[]; colorMap: Map<string, TagHue> } {
-		const items = this.scanner.items(calendarDay(year, 0, 1), calendarDay(year, 11, 31));
-		const colorMap = buildTagColorMap(items, this.settings.colorMap);
-		return { items, colorMap };
+	/** Items keep their own span, not cut to the year. For the settings tab; no other plugin calls it. */
+	itemsInYear(year: number): CalendarItem[] {
+		return this.scanner.items(calendarDay(year, 0, 1), calendarDay(year, 11, 31));
 	}
 
 	/**
-	 * Public API — mount a rolling calendar strip into `container`
-	 * of the next 30 days, starting today. Uses LC's own renderers so styles, bars,
-	 * tooltips, and the now-indicator all work exactly as in the full view.
-	 * `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note
-	 * or settings change; not an item change or category toggle, which repaint bars only) with the
-	 * first and last day shown, so a host view can render its own range label.
-	 * Returns a handle to page the window and to clean up when the host view closes.
+	 * Public API: `obsidian-lhak-dashboard` calls it at runtime, so a signature change needs both
+	 * repos. `RollingStrip` says when `onRangeChange` fires.
 	 */
 	mountRollingStrip(
 		container: HTMLElement,
@@ -93,7 +82,7 @@ export default class LinearCalendarPlugin extends Plugin {
 		return new RollingStrip(this.calendarDeps(), container, categoriesEl, onRangeChange);
 	}
 
-	/** What every calendar host shares; built per host, after `onload` has made the collaborators. */
+	/** Built per host, once `onload` has made the collaborators. */
 	private calendarDeps(): CalendarDeps {
 		return {
 			app: this.app,

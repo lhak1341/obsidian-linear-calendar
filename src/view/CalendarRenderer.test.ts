@@ -9,12 +9,6 @@ import { CalendarRenderer } from "./CalendarRenderer";
 import { LinearCalendarView } from "./LinearCalendarView";
 import { RollingStrip } from "./RollingStrip";
 
-/**
- * The calendar as a user meets it: real renderers and layout over fake items, daily notes and
- * event notes. Pins what opens, writes or hides the wrong thing when it breaks, never class names,
- * colours or positions; the selectors below only find things.
- */
-
 let close: (() => void)[] = [];
 
 /** Draws 2026 in a bare host. */
@@ -213,6 +207,43 @@ describe("repainting", () => {
 		settingsChanges.notify();
 		expect(barTitles()).toEqual(["Trip"]);
 		expect(dayCell("2026-03-10")).toBe(cell);
+	});
+});
+
+describe("today's mark in an open year view", () => {
+	const marked = () => all(".lc-today-circle").map((el) => dayAndMonth(el));
+	const dayAndMonth = (el: HTMLElement) => `${el.textContent} ${el.closest(".lc-month-row")?.querySelector(".lc-month-label")?.textContent}`;
+	const yearShown = () => the("year", all(".lc-year-label")[0]).textContent;
+	/** Long enough for the frame the first mark waits for, short of a minute. */
+	const drawFrame = () => vi.advanceTimersByTime(100);
+
+	it("moves to the next day within a minute of midnight", async () => {
+		vi.setSystemTime(new Date("2026-06-15T23:59:30"));
+		await openView([]);
+		drawFrame();
+		expect(marked()).toEqual(["15 Jun"]);
+		vi.advanceTimersByTime(60_000);
+		expect(marked()).toEqual(["16 Jun"]);
+	});
+
+	it("appears at New Year on a calendar already showing the new year", async () => {
+		vi.setSystemTime(new Date("2026-12-31T23:59:30"));
+		await openView([]);
+		the("Next year", all('[aria-label="Next year"]')[0]).click();
+		drawFrame();
+		expect(marked()).toEqual([]);
+		vi.advanceTimersByTime(60_000);
+		expect(marked()).toEqual(["1 Jan"]);
+	});
+
+	it("goes at New Year from a calendar left on the old year, which stays there", async () => {
+		vi.setSystemTime(new Date("2026-12-31T23:59:30"));
+		await openView([]);
+		drawFrame();
+		expect(marked()).toEqual(["31 Dec"]);
+		vi.advanceTimersByTime(60_000);
+		expect(marked()).toEqual([]);
+		expect(yearShown()).toBe("2026");
 	});
 });
 

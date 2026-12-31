@@ -4,9 +4,8 @@ import { categoryLabel, countByCategory } from "../utils/category";
 import type { Tooltip } from "./Tooltip";
 
 /**
- * Category filter chips: one per category with its hue dot, name and item count; click toggles
- * the category's visibility. Hues repeat past 8 categories, so the name tells chips apart (in a
- * narrow panel, where names hide, the tooltip names the chip).
+ * Hues repeat past 8 categories, so the name tells chips apart; in a narrow panel, where names
+ * hide, the tooltip does.
  */
 export class CategoryChips {
 	private lastSig: string | null = null;
@@ -17,7 +16,7 @@ export class CategoryChips {
 		private onToggle?: (tag: string) => void,
 	) {}
 
-	/** Rebuild the chips for the items in view; a no-op when nothing the chips show has changed. */
+	/** A no-op when nothing the chips show has changed. */
 	update(
 		itemsInView: CalendarItem[],
 		tagColorMap: Map<string, TagHue>,
@@ -33,7 +32,6 @@ export class CategoryChips {
 			return;
 		}
 
-		// Skip the DOM rebuild when categories, hues and hidden state are all unchanged.
 		const sig = [...categories.entries()]
 			.sort((a, b) => a[0].localeCompare(b[0]))
 			.map(([k, v]) => `${k}:${v}:${tagColorMap.get(k) ?? ""}`)

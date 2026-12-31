@@ -4,9 +4,8 @@ import { HUE_ORDER } from "../constants";
 import { categoryOf } from "./category";
 
 /**
- * Build a stable tag→hue map from ALL items.
- * A hue chosen in colorMap takes priority; other tags take the hues in HUE_ORDER, in
- * order of first appearance, repeating past 8. Uncategorized items get UNCATEGORIZED.
+ * Tags with no hue in `colorMap` take HUE_ORDER's in order of first appearance, so an automatic hue
+ * depends on every item passed in: build the map from all the items a view covers, not a part.
  */
 export function buildTagColorMap(
 	items: readonly Pick<CalendarItem, "tags">[],
@@ -31,14 +30,13 @@ export function buildTagColorMap(
 	return map;
 }
 
-/** A category's hue in a map from `buildTagColorMap`; the first hue for one the map lacks. */
 export function hueOfCategory(hues: Map<string, TagHue>, category: string): TagHue {
 	return hues.get(category) ?? HUE_ORDER[0];
 }
 
 /**
  * OKLab chroma below which a saved hex colour reads as grey. The old Google palette's Graphite
- * (#616161) is 0; its least saturated colour, Lavender (#7986CB), is about 0.09.
+ * (#616161) is 0; its least saturated colour, Lavender (#7986CB), is about 0.10.
  */
 const NEUTRAL_CHROMA = 0.03;
 

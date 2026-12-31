@@ -2,13 +2,9 @@ import { addDays, toLocalDate, today, type CalendarDay } from "../utils/calendar
 import { windowEnd, type DayWindow } from "../utils/viewRange";
 import { CalendarRenderer, type CalendarDeps, type RenderConfig } from "./CalendarRenderer";
 
-/** Handle returned by {@link LinearCalendarPlugin.mountRollingStrip} for host-driven paging. */
 export interface RollingStripHandle {
-	/** Show the next 30 days. */
 	next(): void;
-	/** Show the previous 30 days. */
 	prev(): void;
-	/** Back to the 30 days starting today. */
 	today(): void;
 	destroy(): void;
 }
@@ -18,10 +14,8 @@ const WINDOW_DAYS = 30;
 const ROLLOVER_CHECK_MS = 60_000;
 
 /**
- * Rolling 30-day calendar host for cross-plugin embeds (`obsidian-lhak-dashboard`). A sibling of
- * `LinearCalendarView`: it builds its own `CalendarRenderer` and owns its own resize policy (ADR-0001).
- * The window starts today and moves with the date; paging keeps its distance from today. Data and
- * settings repaints, and the category toggle, are the renderer's own.
+ * A calendar for cross-plugin embeds (`obsidian-lhak-dashboard`), with its own resize policy
+ * (ADR-0001). Paging keeps its distance from today, so a paged window still moves on at midnight.
  */
 export class RollingStrip implements RollingStripHandle {
 	private pageOffset = 0;
@@ -34,8 +28,8 @@ export class RollingStrip implements RollingStripHandle {
 	/**
 	 * `onRangeChange` fires after every full render (mount, paging, midnight, resize, a daily-note
 	 * or settings change), not after an item change or a category toggle: those repaint bars only
-	 * and cannot move the window. It passes local-midnight `Date`s, not
-	 * `CalendarDay`s: that is what the dashboard expects.
+	 * and cannot move the window. It passes local-midnight `Date`s, not `CalendarDay`s, because that
+	 * is what the dashboard expects.
 	 */
 	constructor(
 		deps: CalendarDeps,
@@ -96,7 +90,7 @@ export class RollingStrip implements RollingStripHandle {
 		this.renderer.render();
 	}
 
-	/** Read by the renderer on every full render; records the window it drew for `afterRender` and the midnight check. */
+	/** Records the window it drew, for `afterRender` and the midnight check. */
 	private renderConfig(): RenderConfig {
 		this.renderedDay = today();
 		this.shown = { start: addDays(this.renderedDay, this.pageOffset), days: WINDOW_DAYS };

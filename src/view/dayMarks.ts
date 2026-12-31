@@ -17,7 +17,7 @@ function computeTint(color: string | null, hover: boolean): string {
 	return `rgba(${r}, ${g}, ${b}, ${hover ? 0.25 : 0.15})`;
 }
 
-/** Marks a day's element as having a daily note, in the settings' style; `color` null = the accent. */
+/** `color` null = the accent. */
 export function markDailyNote(el: HTMLElement, style: DailyNoteStyle, color: string | null): void {
 	if (style === "tint") {
 		el.addClass("lc-daily-tint");

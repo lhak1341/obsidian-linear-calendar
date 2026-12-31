@@ -29,7 +29,7 @@ export interface GhostPlacement extends DaySpan {
 export interface MovePreview {
 	/** The dragged bar's own slice in its home row, or null when the new dates leave that row. It keeps its current lane. */
 	home: DaySpan | null;
-	/** The slices in every other row, each in a free lane. A slice with no free lane is left out, as a bar with none would be. */
+	/** The slices in every other row, each in the first free lane; one with no free lane is left out, as a bar would be. */
 	ghosts: GhostPlacement[];
 }
 
@@ -38,8 +38,8 @@ export interface BarLayout {
 	/** The row's segments with their lanes, in start-day order. Segments past `maxLanes` are dropped. */
 	placementsFor(row: number): Placement[];
 	/**
-	 * Preview of moving a bar whose home slice is in `homeRow` to `newStart`..`newEnd`.
-	 * Placed bars stay where they are; ghosts take the first free lane (the same cap as bars).
+	 * Where a bar whose home slice is in `homeRow` would sit at `newStart`..`newEnd`. Placed bars
+	 * stay where they are.
 	 */
 	previewMove(homeRow: number, newStart: CalendarDay, newEnd: CalendarDay): MovePreview;
 }
@@ -77,7 +77,7 @@ export function layoutBars(items: CalendarItem[], year: number, maxLanes: number
 	const placed = new Map<number, Placement[]>();
 	for (const [row, segments] of byRow) placed.set(row, packSegments(segments, maxLanes));
 
-	// Built on first preview, then reused for the rest of the drag.
+	// Filled by previews, so a render nobody drags on builds none.
 	const occupancy = new Map<number, [number, number][][]>();
 	const lanesOf = (row: number): [number, number][][] => {
 		let lanes = occupancy.get(row);
@@ -112,11 +112,7 @@ export function layoutBars(items: CalendarItem[], year: number, maxLanes: number
 	};
 }
 
-/**
- * Greedy interval packing: segments sorted by startDay, each placed in the first lane whose last
- * occupant ends strictly before it starts (same-day adjacency goes to a new lane). Segments that
- * would need more than `maxLanes` lanes are dropped.
- */
+/** Greedy interval packing. Two segments that share a day never share a lane. */
 export function packSegments(segments: RowSegment[], maxLanes: number): Placement[] {
 	const sorted = [...segments].sort((a, b) => a.startDay - b.startDay);
 	const laneEnds: number[] = [];
@@ -139,8 +135,7 @@ export function isOneDay(span: DaySpan): boolean {
 
 /**
  * CSS grid placement for a slice in `lane`: days run along columns, lanes stack below the header
- * (grid row 1).
- * `weekdayOffset` shifts day 1 to its weekday column (0 in date-aligned mode).
+ * (grid row 1). `weekdayOffset` shifts day 1 to its weekday column (0 in date-aligned mode).
  */
 export function gridArea(
 	span: DaySpan,

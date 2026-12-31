@@ -14,11 +14,7 @@ export interface CalendarInteractions {
 	canEditNote: (filePath: string) => boolean;
 }
 
-/**
- * The note-mutating callbacks of every calendar: write a drag's dates, promote a reminder ghost,
- * edit an event (and whether a note can be edited). `CalendarRenderer` and `TapPanels` build them from their deps;
- * no host wires them. None repaints: the scanner's `onChange` brings each write to the calendar.
- */
+/** None of these repaints: the scanner's `onChange` brings each write to the calendar. */
 export function createInteractions(deps: EventFormDeps): CalendarInteractions {
 	const { eventNotes, getSettings } = deps;
 	return {
@@ -31,7 +27,7 @@ export function createInteractions(deps: EventFormDeps): CalendarInteractions {
 	};
 }
 
-/** Creates `day`'s daily note and opens it. calendar-notes reports its own failures; any other is logged and shown as a Notice. */
+/** No file means calendar-notes has already told the user why. */
 export async function createDailyNote(app: App, dailyNotes: DailyNotes, day: CalendarDay): Promise<void> {
 	try {
 		const file = await dailyNotes.create(day);

@@ -1,4 +1,4 @@
-// Runs in Node: reads the repo's docs and sources from disk.
+// TypeScript 6 loads no @types on its own.
 /// <reference types="node" />
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -6,11 +6,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * GLOSSARY.md, docs/live-testing.md and every src/**​/CLAUDE.md describe code, so a symbol or file they name must still
- * exist. This catches the drift where a module is renamed or deleted and its docs keep the old name
- * (`mountMonthStrip` outlived its module by a release in 4 docs). It cannot catch a moved duty
- * whose prose names no deleted symbol: that stays the root CLAUDE.md's grep rule. ADRs, specs and
- * the root CLAUDE.md are history by design and are not checked.
+ * A symbol or file these docs name must still exist: this catches a doc that keeps the old name of
+ * a renamed or deleted module. A moved duty whose prose names no deleted symbol gets past it, which
+ * is the root CLAUDE.md's grep rule. Not checked: ADRs and specs, which are history, and the root
+ * CLAUDE.md, which names deleted symbols as examples.
  */
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -39,7 +38,7 @@ function walk(dir: string, keep: (path: string) => boolean): string[] {
 }
 
 const docs = [join(root, "GLOSSARY.md"), join(root, "docs/live-testing.md"), ...walk(src, (p) => p.endsWith("CLAUDE.md"))];
-// Not this file: its own comments name the drift it guards against.
+// Not this file: a name listed here is not one the code has.
 const self = fileURLToPath(import.meta.url);
 const sources = walk(src, (p) => p.endsWith(".ts") && p !== self).map((p) => readFileSync(p, "utf8"));
 

@@ -6,7 +6,7 @@ import type { TagHue } from "../types";
 const auto = (entries: [string, TagHue][]) => new Map(entries);
 
 describe("tagChips", () => {
-	it("lists this year's categories first, then tags that only have settings", () => {
+	it("lists the categories with automatic hues first, then tags that only have settings", () => {
 		const chips = tagChips(
 			auto([["linear-calendar/work", "blue"], ["linear-calendar/pet", "orange"]]),
 			{ "linear-calendar/old": "red" },
@@ -27,7 +27,7 @@ describe("tagChips", () => {
 		expect(pet).toMatchObject({ hue: "orange", chosen: false });
 	});
 
-	it("gives a tag with only an icon, outside this year, no hue", () => {
+	it("leaves the hue null for a tag that has only an icon", () => {
 		const [chip] = tagChips(auto([]), {}, { "linear-calendar/trip": "plane" }, new Set(["linear-calendar/trip"]));
 		expect(chip).toEqual({ tag: "linear-calendar/trip", hue: null, chosen: false, inNotes: true });
 	});
